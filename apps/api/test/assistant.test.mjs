@@ -17,7 +17,7 @@ test("el modo demo declara su condición", async () => {
   const result = await handleChat({ message: "La impresora no imprime" }, { apiKey: "" });
   assert.equal(result.mode, "demo");
   assert.match(result.reply, /demostración/i);
-  assert.match(result.reply, /soporte/i);
+  assert.match(result.reply, /Cuándo escalar/i);
 });
 test("protege credenciales sin llamar a IA externa", async () => {
   const result = await handleChat({ message: "mi contraseña es SECRET123" }, {
