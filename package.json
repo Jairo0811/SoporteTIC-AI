@@ -1,0 +1,17 @@
+{
+  "name": "soportetic-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22.16.0"},
+  "workspaces": ["apps/web"],
+  "scripts": {
+    "dev": "concurrently -k \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "dev:api": "node --env-file-if-exists=.env --watch apps/api/src/server.mjs",
+    "start": "node --env-file-if-exists=.env apps/api/src/server.mjs",
+    "build": "npm run build --workspace=apps/web",
+    "test": "node --test apps/api/test/*.test.mjs"
+  },
+  "devDependencies": {"concurrently": "^9.2.1"}
+}
