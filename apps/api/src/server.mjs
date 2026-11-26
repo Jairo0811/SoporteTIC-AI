@@ -77,7 +77,7 @@ export const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", "http://localhost");
     if (req.method === "GET" && url.pathname === "/api/health") {
-      return json(res, 200, { status: "ok", mode: process.env.OPENAI_API_KEY ? "ai" : "demo" });
+      return json(res, 200, { status: "ok", mode: process.env.OPENAI_API_KEY ? "configured" : "demo" });
     }
     if (req.method === "GET" && url.pathname === "/api/categories") {
       return json(res, 200, { categories: ARTICLES.map(({ id, title }) => ({ id, title })) });
@@ -96,9 +96,10 @@ export const server = createServer(async (req, res) => {
     });
   }
 });
-if (process.env.NODE_ENV !== "test") {
-  server.listen(port, "0.0.0.0", () => {
+// Importar desde pruebas no inicia el servidor.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  server.listen(port, process.env.HOST || "127.0.0.1", () => {
     console.log("SoporteTIC AI disponible en http://localhost:" + port + " (" +
-      (process.env.OPENAI_API_KEY ? "IA" : "demostración") + ")");
+      (process.env.OPENAI_API_KEY ? "IA configurada (sin verificar)" : "demostración") + ")");
   });
 }

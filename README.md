@@ -4,15 +4,16 @@
 Proyecto académico — Taller de Ingeniería en Prompts, ITLA  
 Autor: Francis Jairo Matías Rosario
 
-> Estado: MVP académico. No reemplaza al departamento TIC, no verifica estados institucionales en tiempo real y no abre tickets ni realiza acciones sobre equipos.
+> Estado: MVP académico v0.2 (estabilización y prompt V2). No reemplaza al departamento TIC, no verifica estados institucionales en tiempo real y no abre tickets ni realiza acciones sobre equipos.
 
 ## Funciones del MVP
 
 - Chat web adaptable a computadoras y móviles.
 - Guías iniciales para conectividad, impresoras, inicio de sesión, correo/ofimática y aplicaciones.
 - Respuestas guiadas deterministas en modo demostración, incluso sin clave de API.
-- Integración opcional con un modelo de IA mediante la Responses API de OpenAI.
-- Prompt de sistema con límites, reconocimiento de incertidumbre y escalamiento.
+- Botón «Nueva consulta» funcional, presentación de títulos en negrita y restauración del borrador si ocurre un error.
+- Integración opcional con un modelo de IA mediante la Responses API de OpenAI; se distingue entre «configurado» y «verificado».
+- Prompt de sistema V2 con restricciones, preguntas aclaratorias, incertidumbre y escalamiento.
 - Validación de entrada, límites de longitud y peticiones y detección básica de secretos e incidentes de seguridad.
 - Pruebas unitarias de API y validación automática en GitHub Actions.
 
@@ -33,9 +34,9 @@ React 19, TypeScript y Vite 7 (frontend); servidor HTTP con Node.js (backend); O
     npm install
     npm run dev
 
-Abre http://localhost:5173. El frontend utiliza un proxy a la API en http://localhost:8787.
+Abre http://localhost:5173. El frontend utiliza un proxy a la API en http://localhost:8787. El servidor escucha únicamente en 127.0.0.1 por defecto.
 
-En Windows PowerShell puedes usar los mismos comandos. Para habilitar la IA real, copia el archivo .env.example a .env y configura la variable OPENAI_API_KEY. No publiques nunca el archivo .env. Reinicia el servidor tras modificarlo.
+En Windows PowerShell puedes usar los mismos comandos. Para habilitar la IA real, ejecuta `Copy-Item .env.example .env` y configura `OPENAI_API_KEY` en el archivo `.env`. No publiques nunca ese archivo. Reinicia el servidor tras modificarlo. Se mostrará «IA configurada (sin probar)» hasta recibir una respuesta real del modelo. Esta función requiere una clave válida y puede generar cargos por uso.
 
 ## Compilar y ejecutar como servicio único
 
@@ -61,7 +62,7 @@ La integración externa se prueba mediante una respuesta simulada para validar e
 | Diagnóstico directo del equipo | No | No |
 | Creación de tickets | No | No |
 
-Cada respuesta de demostración está identificada. Si el proveedor falla, la aplicación muestra un error y no simula una respuesta generada.
+Cada respuesta de demostración está identificada. El estado «IA configurada» no garantiza que la API funcione. Solo se mostrará «IA verificada» después de recibir una respuesta de texto del proveedor. Si el proveedor falla, la aplicación muestra un error y no simula una respuesta generada.
 
 ## Estructura
 
@@ -78,7 +79,7 @@ Cada respuesta de demostración está identificada. Si el proveedor falla, la ap
 
 ## Seguridad, privacidad y limitaciones
 
-No introduzcas contraseñas, tokens, códigos de autenticación, datos personales de terceros o documentos confidenciales. La detección de secretos es básica y no garantiza identificar todos los casos. Si se habilita el proveedor, el contenido no bloqueado se transmitirá al proveedor de IA, por lo que el MVP solo debe usarse con información ficticia o no sensible.
+No introduzcas contraseñas, tokens, códigos de autenticación, datos personales de terceros o documentos confidenciales. La detección de secretos es básica y no garantiza identificar todos los casos. El navegador intenta detener consultas que parecen contener credenciales antes de enviarlas; si el servidor detecta un secreto no identificado previamente, sustituye el texto por un marcador en la conversación y lo excluye del historial futuro. Si se habilita el proveedor, el contenido no bloqueado se transmitirá al proveedor de IA, por lo que el MVP solo debe usarse con información ficticia o no sensible.
 
 El historial solo se mantiene en el navegador durante la sesión y se remite al servidor para cada consulta. No se guardan conversaciones en una base de datos de esta aplicación.
 
@@ -87,6 +88,7 @@ Sin autenticación, auditoría y aprobación de procedimientos institucionales, 
 ## Documentación
 
 - [Hito 1 — Planteamiento del proyecto](docs/hito-1.md).
+- [Prompt V2 — Evaluación académica y casos propuestos](docs/prompt-evaluacion-v2.md).
 - [Responses API de OpenAI](https://platform.openai.com/docs/api-reference/responses).
 - [Microsoft Support](https://support.microsoft.com/es-es).
 - [Microsoft Learn — Troubleshooting](https://learn.microsoft.com/es-es/troubleshoot/).

@@ -1,82 +1,92 @@
-// Guías educativas no oficiales. Requieren aprobación para uso institucional.
+// Base de guías de demostración. NO constituye conocimiento institucional aprobado.
 export const ARTICLES = [
   {
     id: "conectividad",
     title: "Conectividad e Internet",
-    keywords: ["wifi", "wi-fi", "internet", "red", "conexion", "conectividad", "navegador"],
+    keywords: ["wifi", "wi-fi", "internet", "conexion", "conectividad", "sin red", "red", "ethernet", "router", "navegador", "vpn"],
     steps: [
       "Comprueba si el equipo muestra conexión a la red habitual.",
-      "Intenta abrir una página de uso permitido para distinguir una falla general de una aplicación específica.",
-      "Consulta si existe un aviso institucional confirmado sobre una interrupción."
+      "Intenta abrir una página de uso permitido para diferenciar una falla de Internet de una aplicación específica.",
+      "Consulta si hay un aviso institucional confirmado sobre la interrupción."
     ],
-    escalation: "Si afecta a varios empleados, persiste o requiere modificar la configuración de red, contacta a soporte TIC."
+    escalation: "Si afecta a varios empleados, persiste o exige cambios de red, contacta a soporte TIC."
   },
   {
     id: "impresion",
     title: "Impresoras e impresión",
-    keywords: ["impresora", "imprimir", "impresion", "impresiones", "papel", "cola de impresion"],
+    keywords: ["impresora", "imprimir", "imprime", "impresion", "papel", "toner", "tinta", "atasco", "cola de impresion"],
     steps: [
-      "Comprueba que la impresora esté encendida y no muestre alertas visibles.",
-      "Verifica que hayas seleccionado la impresora esperada al imprimir.",
-      "Anota el mensaje de error, sin compartir documentos confidenciales."
+      "Comprueba que la impresora esté encendida y sin alertas visibles.",
+      "Verifica que hayas seleccionado la impresora correcta.",
+      "Anota cualquier mensaje de error, sin compartir documentos confidenciales."
     ],
-    escalation: "Si hay un fallo físico, un atasco difícil de retirar o el problema continúa, solicita ayuda."
+    escalation: "Si hay una avería física, atasco difícil de retirar o el problema persiste, solicita ayuda."
   },
   {
     id: "acceso",
     title: "Inicio de sesión y acceso",
-    keywords: ["iniciar sesion", "inicio de sesion", "sesion", "acceder", "acceso", "cuenta", "contrasena", "login"],
+    keywords: ["iniciar sesion", "inicio de sesion", "sesion", "login", "acceder", "acceso", "contrasena", "autenticacion", "cuenta bloqueada", "usuario bloqueado"],
     steps: [
-      "Confirma que accedes al sitio o aplicación institucional correcto.",
-      "Revisa el teclado y el bloqueo de mayúsculas sin revelar credenciales.",
-      "Utiliza únicamente el proceso de recuperación de acceso autorizado por tu institución."
+      "Confirma que utilizas el sitio o aplicación institucional correcto.",
+      "Revisa el teclado y el bloqueo de mayúsculas, sin compartir credenciales.",
+      "Utiliza solamente el procedimiento de recuperación autorizado por tu institución."
     ],
-    escalation: "Si sospechas que la cuenta está comprometida o el procedimiento falla, informa a soporte o seguridad."
+    escalation: "Si sospechas que la cuenta está comprometida o el procedimiento autorizado falla, informa a soporte o seguridad."
   },
   {
     id: "correo",
     title: "Correo y herramientas ofimáticas",
-    keywords: ["correo", "email", "e-mail", "outlook", "buzon", "mensaje", "office", "word", "excel", "teams"],
+    keywords: ["correo", "correos", "email", "e-mail", "outlook", "buzon", "teams", "office", "word", "excel"],
     steps: [
       "Identifica si el problema afecta al acceso, envío, recepción o apertura de la aplicación.",
       "Comprueba si otras aplicaciones o páginas autorizadas funcionan.",
       "Consulta si existe un aviso oficial de interrupción del servicio."
     ],
-    escalation: "Si parece una interrupción general, usa únicamente un canal alternativo autorizado."
+    escalation: "Si es una interrupción general, utiliza solo canales alternativos confirmados y autorizados."
   },
   {
     id: "aplicaciones",
     title: "Aplicaciones y rendimiento",
-    keywords: ["aplicacion", "programa", "sistema", "lento", "lentitud", "congela", "bloqueo", "error", "crash"],
+    keywords: ["aplicacion", "aplicaciones", "programa", "software", "rendimiento", "lento", "lentitud", "se congela", "congelado", "bloqueo", "crash"],
     steps: [
-      "Identifica la aplicación y la acción exacta que produjo el fallo.",
-      "Anota el mensaje de error sin incluir datos sensibles.",
+      "Identifica la aplicación y la acción que produjo el fallo.",
+      "Anota el error mostrado, evitando datos sensibles.",
       "Registra cuándo ocurrió y si vuelve a presentarse durante una operación no sensible."
     ],
-    escalation: "Si se repite, afecta el trabajo o necesita permisos administrativos, solicita asistencia."
+    escalation: "Si se repite, interrumpe tu trabajo o necesita permisos especiales, solicita asistencia."
   }
 ];
 
 export function normalize(value) {
-  return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
 
 export function categoryFor(message) {
-  const value = normalize(message);
-  const priority = ["impresion", "correo", "acceso", "conectividad", "aplicaciones"];
-  for (const id of priority) {
-    const article = ARTICLES.find((item) => item.id === id);
-    if (article.keywords.some((word) => value.includes(normalize(word)))) return article;
-  }
-  return null;
+  const input = " " + normalize(message) + " ";
+  if (input === "  ") return null;
+  const results = ARTICLES.map((article) => ({
+    article,
+    score: article.keywords.reduce((score, keyword) => {
+      const term = normalize(keyword);
+      return score + (input.includes(" " + term + " ") ? (term.includes(" ") ? 2 : 1) : 0);
+    }, 0)
+  })).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
+
+  // No adivinar si existen síntomas equivalentes de diferentes categorías.
+  if (!results.length || (results[1] && results[0].score === results[1].score)) return null;
+  return results[0].article;
 }
 
 export function isSecurityIncident(message) {
   const value = normalize(message);
-  return /phishing|malware|ransomware|virus|suplantacion|enlace sospechoso|mensaje sospechoso|robo de cuenta|cuenta comprometida|filtracion|fuga de datos|comparti mi contrasena|compartido mi contrasena/.test(value);
+  return /\b(?:phishing|malware|ransomware|virus|suplantacion|cuenta comprometida|cuenta hackeada|robo de cuenta|enlace sospechoso|correo sospechoso|mensaje sospechoso|fuga de datos|filtracion de datos)\b/.test(value);
 }
 
+// Heurística conservadora: detecta algunos secretos explícitos, NO todas las variantes.
+// Para datos reales, no se debe utilizar este prototipo sin controles especializados.
 export function containsSharedSecret(message) {
-  const value = normalize(message);
-  return /(?:contrasena|password|clave de acceso|token|codigo de verificacion|otp)\s*(?:es|:|=)\s*\S+/i.test(value);
+  const raw = String(message).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return /(?:^|[\s,;])(?:mi\s+)?(?:contrasena|password|clave(?:\s+de\s+acceso)?|token|api[\s_-]*key|otp|codigo(?:\s+de\s+verificacion)?)\s*(?:(?:actual|personal)\s*)?(?:es|:|=|->)\s*\S{3,}/i.test(raw)
+    || /\b(?:bearer\s+\S{12,}|sk-(?:proj-)?[a-z0-9_-]{12,})\b/i.test(raw);
 }
