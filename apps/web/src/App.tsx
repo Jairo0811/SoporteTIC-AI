@@ -7,8 +7,9 @@ import {
 
 type Role = "user" | "assistant";
 type Mode = "demo" | "ai" | "protected";
-type Entry = { id: number; role: Role; content: string; mode?: Mode; omitFromHistory?: boolean };
-type ApiResult = { reply: string; mode: Mode; category: string | null };
+type Entry = { id: number; role: Role; content: string; mode?: Mode; providerLabel?: string; omitFromHistory?: boolean };
+type Provider = { id: string; label: string; configured: boolean; model: string | null; experimental: boolean };
+type ApiResult = { reply: string; mode: Mode; category: string | null; provider?: string; model?: string | null };
 const quickTopics = [
   { id: "conectividad", title: "Conexión e Internet", desc: "Red, Wi-Fi y navegación", icon: Wifi, prompt: "Mi equipo no puede conectarse a Internet." },
   { id: "impresion", title: "Impresoras", desc: "Documentos y trabajos", icon: Printer, prompt: "Envío un documento pero la impresora no imprime." },
@@ -43,7 +44,10 @@ export default function App() {
   const [entries, setEntries] = useState<Entry[]>([welcome]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const [serverMode, setServerMode] = useState<"demo" | "configured" | "ai" | "offline">("offline");
+  const [serverMode, setServerMode] = useState<"demo" | "configured" | "ai" | "offline" | "unconfigured">("offline");
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [provider, setProvider] = useState("demo");
+  const activeProvider = providers.find(p => p.id === provider);
   const [error, setError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
@@ -61,15 +65,19 @@ export default function App() {
     setMobileMenu(false);
   }
   useEffect(() => {
-    fetch("/api/health")
+    fetch("/api/providers")
       .then((res) => { if (!res.ok) throw new Error(); return res.json(); })
-      .then((data: { mode: "demo" | "configured" }) => setServerMode(data.mode))
+      .then((data: { defaultProvider: string; providers: Provider[] }) => {
+        setProviders(data.providers);
+        setProvider(data.defaultProvider);
+        setServerMode(data.defaultProvider === "demo" ? "demo" : data.providers.find(p => p.id === data.defaultProvider)?.configured ? "configured" : "unconfigured");
+      })
       .catch(() => setServerMode("offline"));
   }, []);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [entries, busy]);
   async function send(message = draft) {
     const text = message.trim();
-    if (!text || busy || text.length > 1200) return;
+    if (!text || busy || text.length > 1200 || !activeProvider?.configured) return;
     if (looksLikeSecret(text)) {
       setDraft("");
       setError("Por seguridad se descartó la consulta: parecía contener una contraseña, token o código. Vuelve a escribirla sin credenciales.");
@@ -89,7 +97,7 @@ export default function App() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history }),
+        body: JSON.stringify({ message: text, history, provider }),
         signal: controller.signal
       });
       const data = await response.json() as ApiResult & { error?: string };
@@ -101,6 +109,7 @@ export default function App() {
           : entry),
         {
           id: nextId.current++, role: "assistant", content: data.reply, mode: data.mode,
+          providerLabel: data.mode === "ai" ? activeProvider?.label + (data.model ? " · " + data.model : "") : undefined,
           omitFromHistory: data.mode === "protected"
         }
       ]);
@@ -109,6 +118,7 @@ export default function App() {
       if (version !== conversationVersion.current || controller.signal.aborted) return;
       setEntries((prev) => prev.filter((entry) => entry.id !== requestId));
       setDraft(text);
+      setServerMode(provider === "demo" ? "demo" : "configured");
       setError(caught instanceof Error ? caught.message : "Ocurrió un error de conexión.");
     } finally {
       if (version === conversationVersion.current) {
@@ -136,6 +146,18 @@ export default function App() {
       </div>
       <div className="sidebar-separator" /><div className="sidebar-label">TU ESPACIO</div>
       <button type="button" className="sidebar-selected" onClick={newConversation}><MessageCircle size={18} /> Nueva consulta <ChevronRight size={16} /></button>
+      <div className="provider-control">
+        <label htmlFor="ai-provider">PROVEEDOR DE IA</label>
+        <select id="ai-provider" value={provider} disabled={busy || !providers.length} onChange={(event) => {
+          const id = event.target.value;
+          newConversation();
+          setProvider(id);
+          setServerMode(id === "demo" ? "demo" : providers.find(p => p.id === id)?.configured ? "configured" : "unconfigured");
+        }}>
+          {providers.map(p => <option key={p.id} value={p.id} disabled={!p.configured && p.id !== provider}>{p.label}{p.experimental ? " (beta)" : ""}{!p.configured ? " · Sin configurar" : ""}</option>)}
+        </select>
+        <p>{provider === "copilot" ? "Solo cuenta de laboratorio autorizada." : "Cambiar el proveedor inicia un chat nuevo."}</p>
+      </div>
       <div className="sidebar-label categories-title">CATEGORÍAS DE SOPORTE</div>
       <nav aria-label="Categorías de incidencias" className="sidebar-topics">
         {quickTopics.map((topic) => {
@@ -159,7 +181,7 @@ export default function App() {
           <div><h1>Centro de orientación</h1><p>Asistencia técnica de primer nivel</p></div>
         </div>
         <div className={"mode-pill mode-" + serverMode}><span className="status-dot" />
-          {serverMode === "ai" ? "IA verificada" : serverMode === "configured" ? "IA configurada (sin probar)" : serverMode === "demo" ? "Modo demostración" : "API sin conexión"}
+          {serverMode === "ai" ? (activeProvider?.label || "IA") + " · Verificada" : serverMode === "configured" ? "IA configurada (sin probar)" : serverMode === "demo" ? "Modo demostración" : serverMode === "unconfigured" ? "Sin configurar" : "API sin conexión"}
         </div>
       </header>
       <div className="conversation" role="log" aria-label="Conversación de soporte" aria-live="polite">
@@ -189,6 +211,7 @@ export default function App() {
             <div className="chat-avatar">{entry.role === "assistant" ? <Bot size={19} /> : "TÚ"}</div>
             <div className="chat-content">
               <div className="chat-caption">{entry.role === "assistant" ? "SoporteTIC AI" : "Tú"}
+                {entry.providerLabel && <span className="mini-tag">{entry.providerLabel}</span>}
                 {entry.mode === "demo" && <span className="mini-tag">Guía de demostración</span>}
                 {entry.mode === "protected" && <span className="mini-tag">Aviso de seguridad</span>}
               </div>
@@ -205,7 +228,7 @@ export default function App() {
           <label htmlFor="composer" className="sr-only">Describe tu incidencia</label>
           <textarea id="composer" rows={2} value={draft} onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKey} maxLength={1200} placeholder="Escribe aquí tu consulta o describe el problema..." disabled={busy} />
-          <button className="send-button" type="submit" disabled={busy || !draft.trim()} aria-label="Enviar consulta"><Send size={20} /></button>
+          <button className="send-button" type="submit" disabled={busy || !draft.trim() || !activeProvider?.configured} aria-label="Enviar consulta"><Send size={20} /></button>
         </form>
         <div className="composer-footer"><span><Activity size={13} /> Orientación educativa · No genera tickets</span><span>{draft.length}/1200</span></div>
       </div>

@@ -4,7 +4,7 @@
 Proyecto académico — Taller de Ingeniería en Prompts, ITLA  
 Autor: Francis Jairo Matías Rosario
 
-> Estado: MVP académico v0.2 (estabilización y prompt V2). No reemplaza al departamento TIC, no verifica estados institucionales en tiempo real y no abre tickets ni realiza acciones sobre equipos.
+> Estado: MVP académico v0.3 (multiproveedor y prompt V2). No reemplaza al departamento TIC, no verifica estados institucionales en tiempo real y no abre tickets ni realiza acciones sobre equipos.
 
 ## Funciones del MVP
 
@@ -12,14 +12,14 @@ Autor: Francis Jairo Matías Rosario
 - Guías iniciales para conectividad, impresoras, inicio de sesión, correo/ofimática y aplicaciones.
 - Respuestas guiadas deterministas en modo demostración, incluso sin clave de API.
 - Botón «Nueva consulta» funcional, presentación de títulos en negrita y restauración del borrador si ocurre un error.
-- Integración opcional con un modelo de IA mediante la Responses API de OpenAI; se distingue entre «configurado» y «verificado».
+- Integraciones opcionales con OpenAI, Gemini, Claude y Microsoft 365 Copilot (beta); selector de proveedores configurados.
 - Prompt de sistema V2 con restricciones, preguntas aclaratorias, incertidumbre y escalamiento.
 - Validación de entrada, límites de longitud y peticiones y detección básica de secretos e incidentes de seguridad.
 - Pruebas unitarias de API y validación automática en GitHub Actions.
 
 ## Tecnologías
 
-React 19, TypeScript y Vite 7 (frontend); servidor HTTP con Node.js (backend); OpenAI Responses API (opcional). Sin base de datos en la primera versión.
+React 19, TypeScript y Vite 7 (frontend); servidor HTTP con Node.js (backend); APIs oficiales de OpenAI, Gemini, Anthropic y Microsoft Graph Copilot (experimental). Sin base de datos en la primera versión.
 
 ## Requisitos
 
@@ -37,6 +37,10 @@ React 19, TypeScript y Vite 7 (frontend); servidor HTTP con Node.js (backend); O
 Abre http://localhost:5173. El frontend utiliza un proxy a la API en http://localhost:8787. El servidor escucha únicamente en 127.0.0.1 por defecto.
 
 En Windows PowerShell puedes usar los mismos comandos. Para habilitar la IA real, ejecuta `Copy-Item .env.example .env` y configura `OPENAI_API_KEY` en el archivo `.env`. No publiques nunca ese archivo. Reinicia el servidor tras modificarlo. Se mostrará «IA configurada (sin probar)» hasta recibir una respuesta real del modelo. Esta función requiere una clave válida y puede generar cargos por uso.
+
+## Proveedores de IA
+
+Consulta [la guía de configuración multiproveedor](docs/proveedores.md). Las claves solo permanecen en el backend. Cambiar de proveedor reinicia la conversación y nunca se cambia automáticamente a otro proveedor ante un error. Copilot se limita a un laboratorio aislado por los permisos de su API beta.
 
 ## Compilar y ejecutar como servicio único
 
