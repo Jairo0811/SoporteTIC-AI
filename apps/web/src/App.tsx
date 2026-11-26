@@ -7,7 +7,7 @@ import {
 
 type Role = "user" | "assistant";
 type Mode = "demo" | "ai" | "protected";
-type Entry = { id: number; role: Role; content: string; mode?: Mode };
+type Entry = { id: number; role: Role; content: string; mode?: Mode; omitFromHistory?: boolean };
 type ApiResult = { reply: string; mode: Mode; category: string | null };
 const quickTopics = [
   { id: "conectividad", title: "Conexión e Internet", desc: "Red, Wi-Fi y navegación", icon: Wifi, prompt: "Mi equipo no puede conectarse a Internet." },
@@ -16,6 +16,25 @@ const quickTopics = [
   { id: "correo", title: "Correo y Office", desc: "Mensajes y herramientas", icon: Mail, prompt: "No puedo enviar correos desde Outlook." },
   { id: "aplicaciones", title: "Aplicaciones", desc: "Errores y rendimiento", icon: Laptop, prompt: "Una aplicación de oficina se congela cuando intento utilizarla." }
 ];
+// Protección preliminar del navegador. El backend valida de nuevo; no detecta todos los datos sensibles.
+function looksLikeSecret(message: string) {
+  const raw = message.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return /(?:^|[\s,;])(?:mi\s+)?(?:contrasena|password|clave(?:\s+de\s+acceso)?|token|api[\s_-]*key|otp|codigo(?:\s+de\s+verificacion)?)\s*(?:(?:actual|personal)\s*)?(?:es|:|=|->)\s*\S{3,}/i.test(raw)
+    || /\b(?:bearer\s+\S{12,}|sk-(?:proj-)?[a-z0-9_-]{12,})\b/i.test(raw);
+}
+function RichContent({ content }: { content: string }) {
+  return <div className="message-rich">
+    {content.split("\n").map((line, index) =>
+      <div key={index} className={/^\d+\.\s/.test(line) ? "message-step" : undefined}>
+        {line.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) =>
+          part.startsWith("**") && part.endsWith("**")
+            ? <strong key={partIndex}>{part.slice(2, -2)}</strong>
+            : <span key={partIndex}>{part}</span>
+        )}
+      </div>
+    )}
+  </div>;
+}
 const welcome: Entry = {
   id: 0, role: "assistant",
   content: "¡Hola! Soy SoporteTIC AI, tu asistente de orientación tecnológica. Puedo ayudarte a identificar problemas frecuentes y sugerir verificaciones seguras. ¿Qué inconveniente tienes hoy?"
@@ -24,36 +43,79 @@ export default function App() {
   const [entries, setEntries] = useState<Entry[]>([welcome]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const [serverMode, setServerMode] = useState<"demo" | "ai" | "offline">("offline");
+  const [serverMode, setServerMode] = useState<"demo" | "configured" | "ai" | "offline">("offline");
   const [error, setError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  const nextId = useRef(1);
+  const conversationVersion = useRef(0);
+  const pendingRequest = useRef<AbortController | null>(null);
+  function newConversation() {
+    conversationVersion.current += 1;
+    pendingRequest.current?.abort();
+    pendingRequest.current = null;
+    setEntries([welcome]);
+    setDraft("");
+    setBusy(false);
+    setError("");
+    setMobileMenu(false);
+  }
   useEffect(() => {
     fetch("/api/health")
       .then((res) => { if (!res.ok) throw new Error(); return res.json(); })
-      .then((data: { mode: "demo" | "ai" }) => setServerMode(data.mode))
+      .then((data: { mode: "demo" | "configured" }) => setServerMode(data.mode))
       .catch(() => setServerMode("offline"));
   }, []);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [entries, busy]);
   async function send(message = draft) {
     const text = message.trim();
     if (!text || busy || text.length > 1200) return;
-    const history = entries.filter((entry) => entry.id !== 0)
+    if (looksLikeSecret(text)) {
+      setDraft("");
+      setError("Por seguridad se descartó la consulta: parecía contener una contraseña, token o código. Vuelve a escribirla sin credenciales.");
+      return;
+    }
+    const version = conversationVersion.current;
+    const requestId = nextId.current++;
+    const history = entries.filter((entry) => entry.id !== 0 && !entry.omitFromHistory)
       .slice(-8).map((entry) => ({ role: entry.role, content: entry.content }));
-    setEntries((prev) => [...prev, { id: Date.now(), role: "user", content: text }]);
-    setDraft(""); setError(""); setBusy(true);
+    const controller = new AbortController();
+    pendingRequest.current = controller;
+    setEntries((prev) => [...prev, { id: requestId, role: "user", content: text }]);
+    setDraft("");
+    setError("");
+    setBusy(true);
     try {
       const response = await fetch("/api/chat", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history })
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, history }),
+        signal: controller.signal
       });
       const data = await response.json() as ApiResult & { error?: string };
+      if (version !== conversationVersion.current) return;
       if (!response.ok) throw new Error(data.error || "No se pudo procesar la consulta.");
-      setEntries((prev) => [...prev, { id: Date.now() + 1, role: "assistant", content: data.reply, mode: data.mode }]);
-      if (data.mode !== "protected") setServerMode(data.mode);
+      setEntries((prev) => [
+        ...prev.map((entry) => entry.id === requestId && data.mode === "protected"
+          ? { ...entry, content: "[Consulta omitida por seguridad]", omitFromHistory: true }
+          : entry),
+        {
+          id: nextId.current++, role: "assistant", content: data.reply, mode: data.mode,
+          omitFromHistory: data.mode === "protected"
+        }
+      ]);
+      if (data.mode === "ai" || data.mode === "demo") setServerMode(data.mode);
     } catch (caught) {
+      if (version !== conversationVersion.current || controller.signal.aborted) return;
+      setEntries((prev) => prev.filter((entry) => entry.id !== requestId));
+      setDraft(text);
       setError(caught instanceof Error ? caught.message : "Ocurrió un error de conexión.");
-    } finally { setBusy(false); }
+    } finally {
+      if (version === conversationVersion.current) {
+        setBusy(false);
+        pendingRequest.current = null;
+      }
+    }
   }
   function handleSubmit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); void send(); }
   function handleKey(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -73,7 +135,7 @@ export default function App() {
         <button className="sidebar-close icon-button" type="button" aria-label="Cerrar menú" onClick={() => setMobileMenu(false)}><X size={20} /></button>
       </div>
       <div className="sidebar-separator" /><div className="sidebar-label">TU ESPACIO</div>
-      <div className="sidebar-selected"><MessageCircle size={18} /> Nueva consulta <ChevronRight size={16} /></div>
+      <button type="button" className="sidebar-selected" onClick={newConversation}><MessageCircle size={18} /> Nueva consulta <ChevronRight size={16} /></button>
       <div className="sidebar-label categories-title">CATEGORÍAS DE SOPORTE</div>
       <nav aria-label="Categorías de incidencias" className="sidebar-topics">
         {quickTopics.map((topic) => {
@@ -97,7 +159,7 @@ export default function App() {
           <div><h1>Centro de orientación</h1><p>Asistencia técnica de primer nivel</p></div>
         </div>
         <div className={"mode-pill mode-" + serverMode}><span className="status-dot" />
-          {serverMode === "ai" ? "IA conectada" : serverMode === "demo" ? "Modo demostración" : "API sin conexión"}
+          {serverMode === "ai" ? "IA verificada" : serverMode === "configured" ? "IA configurada (sin probar)" : serverMode === "demo" ? "Modo demostración" : "API sin conexión"}
         </div>
       </header>
       <div className="conversation" role="log" aria-label="Conversación de soporte" aria-live="polite">
@@ -130,7 +192,7 @@ export default function App() {
                 {entry.mode === "demo" && <span className="mini-tag">Guía de demostración</span>}
                 {entry.mode === "protected" && <span className="mini-tag">Aviso de seguridad</span>}
               </div>
-              <div className="chat-bubble">{entry.content}</div>
+              <div className="chat-bubble"><RichContent content={entry.content} /></div>
             </div>
           </div>)}
           {busy && <div className="chat-item chat-assistant"><div className="chat-avatar"><Bot size={19} /></div><div className="chat-content"><div className="chat-caption">SoporteTIC AI</div><div className="chat-bubble typing"><span /><span /><span /><span className="sr-only">Preparando respuesta</span></div></div></div>}
