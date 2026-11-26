@@ -4,6 +4,7 @@ import { resolve, dirname, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleChat, RequestError } from "./assistant.mjs";
 import { ARTICLES } from "./knowledge.mjs";
+import { publicProviders } from "./providers.mjs";
 
 const dirnameHere = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(dirnameHere, "../../web/dist");
@@ -26,7 +27,7 @@ async function bodyJson(req) {
   let body = "";
   for await (const chunk of req) {
     body += chunk.toString("utf8");
-    if (body.length > 16000) throw new RequestError(413, "Solicitud demasiado extensa.");
+    if (body.length > 65000) throw new RequestError(413, "Solicitud demasiado extensa.");
   }
   try { return JSON.parse(body); } catch {
     throw new RequestError(400, "Se esperaba JSON válido.");
@@ -77,7 +78,12 @@ export const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", "http://localhost");
     if (req.method === "GET" && url.pathname === "/api/health") {
-      return json(res, 200, { status: "ok", mode: process.env.OPENAI_API_KEY ? "configured" : "demo" });
+      const info = publicProviders();
+      const active = info.providers.find(p => p.id === info.defaultProvider);
+      return json(res, 200, { status: "ok", mode: info.defaultProvider === "demo" ? "demo" : active?.configured ? "configured" : "unconfigured" });
+    }
+    if (req.method === "GET" && url.pathname === "/api/providers") {
+      return json(res, 200, publicProviders());
     }
     if (req.method === "GET" && url.pathname === "/api/categories") {
       return json(res, 200, { categories: ARTICLES.map(({ id, title }) => ({ id, title })) });
@@ -100,6 +106,6 @@ export const server = createServer(async (req, res) => {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   server.listen(port, process.env.HOST || "127.0.0.1", () => {
     console.log("SoporteTIC AI disponible en http://localhost:" + port + " (" +
-      (process.env.OPENAI_API_KEY ? "IA configurada (sin verificar)" : "demostración") + ")");
+      publicProviders().defaultProvider + ")");
   });
 }
