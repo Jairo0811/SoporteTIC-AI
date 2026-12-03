@@ -7,9 +7,10 @@ import {
 
 type Role = "user" | "assistant";
 type Mode = "demo" | "ai" | "protected";
-type Entry = { id: number; role: Role; content: string; mode?: Mode; providerLabel?: string; omitFromHistory?: boolean };
+type Reference = { id: string; title: string; url: string };
+type Entry = { id: number; role: Role; content: string; mode?: Mode; references?: Reference[]; providerLabel?: string; omitFromHistory?: boolean };
 type Provider = { id: string; label: string; configured: boolean; model: string | null; experimental: boolean };
-type ApiResult = { reply: string; mode: Mode; category: string | null; provider?: string; model?: string | null };
+type ApiResult = { reply: string; mode: Mode; category: string | null; references?: Reference[]; provider?: string; model?: string | null };
 const quickTopics = [
   { id: "conectividad", title: "Conexión e Internet", desc: "Red, Wi-Fi y navegación", icon: Wifi, prompt: "Mi equipo no puede conectarse a Internet." },
   { id: "impresion", title: "Impresoras", desc: "Documentos y trabajos", icon: Printer, prompt: "Envío un documento pero la impresora no imprime." },
@@ -109,6 +110,7 @@ export default function App() {
           : entry),
         {
           id: nextId.current++, role: "assistant", content: data.reply, mode: data.mode,
+          references: data.references,
           providerLabel: data.mode === "ai" ? activeProvider?.label + (data.model ? " · " + data.model : "") : undefined,
           omitFromHistory: data.mode === "protected"
         }
@@ -215,7 +217,7 @@ export default function App() {
                 {entry.mode === "demo" && <span className="mini-tag">Guía de demostración</span>}
                 {entry.mode === "protected" && <span className="mini-tag">Aviso de seguridad</span>}
               </div>
-              <div className="chat-bubble"><RichContent content={entry.content} /></div>
+              <div className="chat-bubble"><RichContent content={entry.content} />{entry.references?.length ? <div style={{marginTop: 12, borderTop: "1px solid #d7e0ef", paddingTop: 10}}><strong>Referencia de consulta complementaria</strong>{entry.references.map(ref => <div key={ref.id}><a href={ref.url} target="_blank" rel="noopener noreferrer">{ref.title}</a></div>)}</div> : null}</div>
             </div>
           </div>)}
           {busy && <div className="chat-item chat-assistant"><div className="chat-avatar"><Bot size={19} /></div><div className="chat-content"><div className="chat-caption">SoporteTIC AI</div><div className="chat-bubble typing"><span /><span /><span /><span className="sr-only">Preparando respuesta</span></div></div></div>}

@@ -90,3 +90,28 @@ export function containsSharedSecret(message) {
   return /(?:^|[\s,;])(?:mi\s+)?(?:contrasena|password|clave(?:\s+de\s+acceso)?|token|api[\s_-]*key|otp|codigo(?:\s+de\s+verificacion)?)\s*(?:(?:actual|personal)\s*)?(?:es|:|=|->)\s*\S{3,}/i.test(raw)
     || /\b(?:bearer\s+\S{12,}|sk-(?:proj-)?[a-z0-9_-]{12,})\b/i.test(raw);
 }
+
+// Referencias públicas por categoría; no son procedimientos institucionales.
+export const REFERENCES = {
+  "conectividad": [
+    "Microsoft Support — Solucionar problemas de conexión Wi-Fi en Windows",
+    "https://support.microsoft.com/es-es/windows/experience/connectivity-networking/fix-wi-fi-connection-issues-in-windows"
+  ],
+  "impresion": [
+    "Microsoft Support — Solucionar problemas de conexión con la impresora e impresión en Windows",
+    "https://support.microsoft.com/es-es/windows/hardware/printer/fix-printer-connection-and-printing-problems-in-windows"
+  ],
+  "acceso": [
+    "Microsoft Support — Sign in to Microsoft 365",
+    "https://support.microsoft.com/en-us/accounts-billing/subscriptions/sign-in-to-microsoft-365"
+  ],
+  "correo": [
+    "Microsoft Support — I can't send or receive messages in Outlook",
+    "https://support.microsoft.com/en-us/outlook/i-can-t-send-or-receive-messages-in-outlook"
+  ],
+  "aplicaciones": [
+    "Microsoft Support — Solucionadores de problemas de Windows",
+    "https://support.microsoft.com/es-es/support/get-help/windows-troubleshooters"
+  ]
+};
+export function referencesFor(category) { return category ? [{ id: category.id, title: REFERENCES[category.id][0], url: REFERENCES[category.id][1] }] : []; }
