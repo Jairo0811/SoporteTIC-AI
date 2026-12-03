@@ -4,7 +4,7 @@
 Proyecto académico — Taller de Ingeniería en Prompts, ITLA  
 Autor: Francis Jairo Matías Rosario
 
-> Estado: MVP académico v0.3 (multiproveedor y prompt V2). No reemplaza al departamento TIC, no verifica estados institucionales en tiempo real y no abre tickets ni realiza acciones sobre equipos.
+> Estado: MVP académico v0.4 (Hito 2, referencias técnicas y prompt V2.1). No reemplaza al departamento TIC, no verifica estados institucionales en tiempo real y no abre tickets ni realiza acciones sobre equipos.
 
 ## Funciones del MVP
 
@@ -103,3 +103,7 @@ Sin autenticación, auditoría y aprobación de procedimientos institucionales, 
 Revisar las fuentes, comparar variantes del prompt con una rúbrica, probar solicitudes ambiguas y adversariales e incorporar referencias autorizadas. Todo avance posterior queda sujeto a los requisitos del docente.
 
 **Licencia:** pendiente de decisión. No se concede licencia de uso o redistribución de terceros sin archivo LICENSE.
+
+## Hito 2
+
+[Plan de prueba y evidencia](docs/hito-2.md). Las referencias públicas por categoría son recursos complementarios, no citas comprobadas de cada afirmación generada. La evaluación real del modelo y las capturas siguen pendientes hasta su ejecución.

@@ -1,4 +1,4 @@
-import { ARTICLES, categoryFor, isSecurityIncident, containsSharedSecret } from "./knowledge.mjs";
+import { ARTICLES, categoryFor, isSecurityIncident, containsSharedSecret, referencesFor } from "./knowledge.mjs";
 import { SYSTEM_PROMPT } from "./prompt.mjs";
 import { PROVIDERS, providerConfig, generateReply, ProviderError } from "./providers.mjs";
 
@@ -54,7 +54,7 @@ export async function handleChat(payload, options = {}) {
     return { mode: "protected", category: category?.id || null, reply: "Este caso podría comprometer la seguridad. Evita abrir enlaces o archivos sospechosos y comunícate con el equipo de seguridad o soporte por un canal institucional autorizado. No compartas claves, códigos ni evidencias confidenciales en este chat." };
   }
   if (selected === "demo") {
-    return { mode: "demo", provider: "demo", category: category?.id || null, reply: demoAnswer(message, category) };
+    return { mode: "demo", provider: "demo", references: referencesFor(category), category: category?.id || null, reply: demoAnswer(message, category) };
   }
   const guide = category ? [category] : ARTICLES;
   const instructions = SYSTEM_PROMPT + "\n\nGUÍAS EDUCATIVAS:\n" +
@@ -63,7 +63,7 @@ export async function handleChat(payload, options = {}) {
   try {
     const reply = await generateReply({ provider: selected, config: settings.config[selected], instructions,
       turns: [...history.map(({ role, content }) => ({ role, content })), { role: "user", content: message }], fetchFn });
-    return { mode: "ai", provider: selected, model: settings.config[selected].model, category: category?.id || null, reply };
+    return { mode: "ai", provider: selected, references: referencesFor(category), model: settings.config[selected].model, category: category?.id || null, reply };
   } catch (error) {
     if (error instanceof ProviderError) throw new RequestError(error.status, error.message);
     throw new RequestError(502, "Respuesta del proveedor inválida.");
