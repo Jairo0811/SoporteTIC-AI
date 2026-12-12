@@ -68,6 +68,9 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
       else if(s.status==="SECURITY_ALERT"||s.status==="ESCALATION_REQUIRED"||s.status==="RESOLVED_BY_USER"){status="ESCALATION_REQUIRED";summary="La incidencia anterior está cerrada o derivada. Inicia una nueva consulta para otro problema.";reason="Si el problema continúa, contacta al soporte autorizado.";question=null;}
       else if(s.turns>=MAX_TURNS||cycles>=3||(guide&&cycles>=guide.steps.length)){status="ESCALATION_REQUIRED";summary="Se alcanzó el límite de comprobaciones de primer nivel.";reason=guide?.escalation??"Contacta a soporte TIC con los síntomas reportados.";question=null;}
       else if(scope.flags.contradiction){summary="Hay información contradictoria. No puedo confirmar el estado del servicio.";question="¿Qué síntoma reportan los usuarios y a cuántas personas afecta? Verifica el estado mediante el canal autorizado de Tecnología.";}
+      else if(guide&&s.status==="AWAITING_USER_FEEDBACK"&&!changed&&!persists.test(norm)&&/^(?:gracias|ok|bien|entendido|de acuerdo|perfecto|vale)$/.test(norm)){
+        status="AWAITING_USER_FEEDBACK";summary="Cuando hayas realizado la comprobación anterior, cuéntame qué observaste.";question=null;follow="¿El problema persiste o ya funciona?";
+      }
       else if(guide){
         status="AWAITING_USER_FEEDBACK";
         summary=cycles?"Continuemos con otra comprobación de bajo riesgo.":"Identifiqué una posible incidencia de "+guide.title+".";
