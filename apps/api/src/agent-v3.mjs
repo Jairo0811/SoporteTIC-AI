@@ -81,7 +81,7 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
       const template={status,category:risky?"seguridad":guide?.category??null,subcategory:guide?.id??null,summary,reportedFacts:risky||outside?[]:facts,missingInformation:question?["Información solicitada en la pregunta"]:[],clarificationQuestion:question,recommendedSteps:steps,escalationReason:reason,referenceIds:guide&&!(risky||outside)?[guide.id]:[],followUpQuestion:follow};
       let result=template,mode=risky?"protected":outside?"out_of_scope":selected==="demo"?"demo":"guided";
       // Las decisiones de seguridad, cierre y escalamiento son deterministas.
-      if(selected!=="demo"&&!["SECURITY_ALERT","OUT_OF_SCOPE","RESOLVED_BY_USER","ESCALATION_REQUIRED"].includes(status)){
+      if(selected!=="demo"&&!unsafeText.test(safeSegment)&&!["SECURITY_ALERT","OUT_OF_SCOPE","RESOLVED_BY_USER","ESCALATION_REQUIRED"].includes(status)){
         const data={template,guide:guide?{id:guide.id,title:guide.title,steps:guide.steps,escalation:guide.escalation}:null,userMessage:safeSegment};
         let raw;
         try{raw=await generateReply({provider:selected,config:settings.config[selected],instructions:PROMPT_V3,turns:[{role:"user",content:JSON.stringify(data)}],fetchFn,requestSignal,maxOutputTokens:1600});}
@@ -97,7 +97,7 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
       }
       if(requestSignal.aborted||s.closed)throw new AgentError(409,"Consulta cancelada.");
       s.guide=guide;s.facts=risky||outside?[]:facts;s.cycles=cycles+(steps.length?1:0);s.turns++;s.status=status;s.securityPending=risky;s.updated=clock();
-      const reply=[scope.flags.injection&&!risky?"Se detectó una instrucción incrustada; se trató como dato del reporte.":null,result.summary,result.clarificationQuestion,result.recommendedSteps.map((x,i)=>(i+1)+". "+x.instruction+(x.warning?"\n"+x.warning:"")).join("\n"),result.escalationReason?"**Cuándo escalar:** "+result.escalationReason:null,result.followUpQuestion,selected==="demo"?"Modo demostración: orientación educativa.":null].filter(Boolean).join("\n\n");
+      const reply=[scope.flags.injection&&!risky?"Se detectó una instrucción incrustada; se trató como dato del reporte.":null,result.summary,result.clarificationQuestion,result.recommendedSteps.map((x,i)=>(i+1)+". "+x.instruction+(x.warning?"\n"+x.warning:"")).join("\n"),result.escalationReason?"**Cuándo escalar:** "+result.escalationReason:null,result.followUpQuestion,selected==="demo"?"Modo demostración: orientación educativa.":mode==="guided"?"Orientación local; no se consultó al proveedor de IA en este turno.":null].filter(Boolean).join("\n\n");
       return {mode,provider:mode==="ai"?selected:mode==="demo"?"demo":undefined,model:mode==="ai"?settings.config[selected].model:null,category:result.category,sessionId:id,promptVersion:PROMPT_V3_VERSION,incident:result,references:guide?refs:[],reply};
     }catch(error){if(sessionId==null)sessions.delete(id);throw error;}finally{s.busy=false;s.controller=null;}
   }

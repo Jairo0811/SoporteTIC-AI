@@ -59,3 +59,19 @@ test("catálogo educativo recupera Teams y no inventa guías",()=>{
  assert.equal(queryGuides("Teams")[0].id,"teams");
  assert.equal(queryGuides("producto inexistente").length,0);
 });
+
+test("recuperación específica por síntoma y fuente complementaria",async()=>{
+ const a=createAgent();
+ const r=await a.chat({message:"Mi impresora está encendida pero aparece sin conexión"},options);
+ assert.equal(r.incident.subcategory,"printer-offline");
+ assert.match(r.references[0].url,/offline-printer/);
+ const e=await a.chat({message:"Excel se congela cuando abro un archivo"},options);
+ assert.equal(e.incident.subcategory,"excel-freeze");
+ assert.match(e.references[0].url,/excel/);
+ assert.equal(queryGuides().length,11);
+});
+test("V3 no transmite reportes con URLs a un proveedor",async()=>{
+ const a=createAgent(),env={AI_PROVIDER:"openai",OPENAI_API_KEY:"fake",OPENAI_MODEL:"test"};
+ const r=await a.chat({message:"No puedo imprimir desde https://example.invalid"}, {env,fetchFn:()=>assert.fail("sin red")});
+ assert.equal(r.mode,"guided");assert.equal(r.incident.reportedFacts.length,0);
+});
