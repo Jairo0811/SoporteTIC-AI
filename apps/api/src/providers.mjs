@@ -47,13 +47,14 @@ const join = (parts) => parts.filter(part => typeof part === "string").join("\n"
 const arr = (v) => Array.isArray(v) ? v : [];
 const safeId = (id) => typeof id === "string" && /^[a-zA-Z0-9-]{1,128}$/.test(id);
 
-export async function generateReply({ provider, config, instructions, turns, fetchFn = fetch }) {
-  const signal = AbortSignal.timeout(45000);
+export async function generateReply({ provider, config, instructions, turns, fetchFn = fetch, requestSignal, maxOutputTokens }) {
+  const timeout = AbortSignal.timeout(45000);
+  const signal = requestSignal ? AbortSignal.any([timeout, requestSignal]) : timeout;
   let reply = "";
   if (provider === "openai") {
     const data = await post(fetchFn, "https://api.openai.com/v1/responses",
       { Authorization: "Bearer " + config.key },
-      { model: config.model, instructions, input: turns, store: false, max_output_tokens: 550 }, signal);
+      { model: config.model, instructions, input: turns, store: false, max_output_tokens: maxOutputTokens ?? 550 }, signal);
     reply = typeof data?.output_text === "string" ? data.output_text.trim() : join(arr(data?.output).filter(x => x?.type === "message").flatMap(x => arr(x.content).filter(p => p?.type === "output_text").map(p => p.text)));
   } else if (provider === "gemini") {
     if (!/^[a-zA-Z0-9._-]+$/.test(config.model)) throw new ProviderError("GEMINI_MODEL debe ser un identificador de modelo válido.", 503);
@@ -61,12 +62,12 @@ export async function generateReply({ provider, config, instructions, turns, fet
       { "x-goog-api-key": config.key },
       { systemInstruction: { parts: [{ text: instructions }] },
         contents: turns.map(t => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] })),
-        generationConfig: { maxOutputTokens: 1024 } }, signal);
+        generationConfig: { maxOutputTokens: maxOutputTokens ?? 1024 } }, signal);
     reply = join(arr(data?.candidates?.[0]?.content?.parts).filter(p => !p?.thought).map(p => p?.text));
   } else if (provider === "anthropic") {
     const data = await post(fetchFn, "https://api.anthropic.com/v1/messages",
       { "x-api-key": config.key, "anthropic-version": "2023-06-01" },
-      { model: config.model, max_tokens: 550, system: instructions, messages: turns }, signal);
+      { model: config.model, max_tokens: maxOutputTokens ?? 550, system: instructions, messages: turns }, signal);
     reply = join(arr(data?.content).filter(p => p?.type === "text").map(p => p.text));
   } else if (provider === "copilot") {
     // Preview de Microsoft 365; sólo cuenta de laboratorio autorizada, sin datos reales.

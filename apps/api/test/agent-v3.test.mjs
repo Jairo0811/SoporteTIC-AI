@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAgent } from "../src/agent-v3.mjs";
+import { queryGuides } from "../src/agent-knowledge.mjs";
+const options={env:{AI_PROVIDER:"demo"},fetchFn:()=>assert.fail("sin red")};
+test("V3 conserva categoría y avanza pasos sin repetirlos",async()=>{
+ const a=createAgent();const first=await a.chat({message:"Mi impresora no imprime"},options);
+ assert.equal(first.incident.status,"AWAITING_USER_FEEDBACK");
+ const second=await a.chat({message:"Sigue igual",sessionId:first.sessionId},options);
+ assert.equal(second.category,"impresion");
+ assert.notEqual(first.incident.recommendedSteps[0].instruction,second.incident.recommendedSteps[0].instruction);
+ const third=await a.chat({message:"Sigue igual",sessionId:first.sessionId},options);
+ const fourth=await a.chat({message:"Sigue igual",sessionId:first.sessionId},options);
+ assert.equal(third.incident.status,"AWAITING_USER_FEEDBACK");
+ assert.equal(fourth.incident.status,"ESCALATION_REQUIRED");
+});
+test("V3 resuelve únicamente con confirmación explícita",async()=>{
+ const a=createAgent(), first=await a.chat({message:"La impresora no imprime"},options);
+ const thanks=await a.chat({message:"Gracias",sessionId:first.sessionId},options);
+ assert.notEqual(thanks.incident.status,"RESOLVED_BY_USER");
+ const closed=await a.chat({message:"Ya funciona",sessionId:first.sessionId},options);
+ assert.equal(closed.incident.status,"RESOLVED_BY_USER");
+});
+test("V3 bloquea secretos y mantiene alerta sin proveedor",async()=>{
+ const a=createAgent(),r=await a.chat({message:"Mi contraseña es Abc12345!"},options);
+ assert.equal(r.mode,"protected");assert.equal(r.incident.reportedFacts.length,0);
+ const next=await a.chat({message:"Ya funciona",sessionId:r.sessionId},options);
+ assert.equal(next.incident.status,"SECURITY_ALERT");
+});
+test("V3 aísla sesiones, impide historial externo y permite borrado",async()=>{
+ const a=createAgent(),r=await a.chat({message:"No puedo imprimir"},options);
+ await assert.rejects(a.chat({message:"hola",history:[]},options),{status:400});
+ a.reset(r.sessionId);
+ await assert.rejects(a.chat({message:"sigue igual",sessionId:r.sessionId},options),{status:410});
+});
+test("V3 identifica Teams sin Outlook y distingue solicitud de contrato",async()=>{
+ const a=createAgent(),r=await a.chat({message:"No puedo enviar mensajes en Microsoft Teams"},options);
+ assert.equal(r.references[0].id,"teams");
+ const legal=await a.chat({message:"Redáctame un contrato de alquiler en Word"},options);
+ assert.equal(legal.mode,"out_of_scope");
+ const contradiction=await a.chat({message:"La impresora funciona correctamente según TI, pero varios empleados dicen que no pueden imprimir"},options);
+ assert.equal(contradiction.incident.status,"NEEDS_CLARIFICATION");
+ assert.doesNotMatch(contradiction.reply,/chats|Teams|enviar mensajes/i);
+});
+test("V3 consulta al proveedor con RISEN y rechaza contrato inválido",async()=>{
+ const a=createAgent();
+ const env={AI_PROVIDER:"openai",OPENAI_API_KEY:"fake",OPENAI_MODEL:"test"};
+ const fetchFn=async(_url,init)=>{
+   const body=JSON.parse(init.body);
+   assert.match(body.instructions,/ROLE/);assert.equal(body.store,false);
+   const data=JSON.parse(body.input[0].content);
+   return {ok:true,json:async()=>({output_text:JSON.stringify(data.template)})};
+ };
+ const r=await a.chat({message:"La impresora no imprime"},{env,fetchFn});
+ assert.equal(r.mode,"ai");assert.equal(r.promptVersion,"3.0.0");
+ await assert.rejects(a.chat({message:"La impresora no imprime"},{env,fetchFn:async()=>({ok:true,json:async()=>({output_text:"INCIDENCIA RESUELTA"})})}),{status:502});
+});
+test("catálogo educativo recupera Teams y no inventa guías",()=>{
+ assert.equal(queryGuides("Teams")[0].id,"teams");
+ assert.equal(queryGuides("producto inexistente").length,0);
+});
