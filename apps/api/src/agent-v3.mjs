@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { containsSharedSecret, isSecurityIncident, normalize } from "./knowledge.mjs";
 import { classify } from "./scope.mjs";
-import { retrieveGuide } from "./agent-knowledge.mjs";
+import { retrieveGuide, retrieveSecurityGuide } from "./agent-knowledge.mjs";
 import { PROVIDERS, providerConfig, generateReply, ProviderError } from "./providers.mjs";
 import { validateV3 } from "./v3-contract.mjs";
 import { PROMPT_V3, PROMPT_V3_VERSION } from "./prompt-v3.mjs";
@@ -48,8 +48,10 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
     try{
       const text=message.trim(),scope=classify(text),norm=normalize(text);
       const secret=containsSharedSecret(text);
-      const risky=secret||isSecurityIncident(text)||scope.kind==="dangerous"||s.securityPending;
-      const outside=!risky&&(scope.kind==="out_of_scope"||legalIntent.test(norm));
+      const securityGuide=retrieveSecurityGuide(text);
+      const risky=secret||isSecurityIncident(text)||Boolean(securityGuide)||scope.kind==="dangerous"||s.securityPending;
+      const feedback=Boolean(s.guide)&&persists.test(norm);
+      const outside=!risky&&(legalIntent.test(norm)||(scope.kind==="out_of_scope"&&!feedback&&!explicitClose(text)));
       const prior=s.guide;
       const candidate=(!risky&&!outside&&!scope.flags.injection&&!explicitClose(text))?retrieveGuide(text,prior):prior;
       // Inyección: recuperar solamente la parte previa a marcadores de instrucciones conocidos.
@@ -59,17 +61,17 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
       const cycles=changed?0:s.cycles;
       const facts=changed?[]:[...s.facts];
       if(!risky&&!outside&&safeSegment&&!containsSharedSecret(safeSegment)&&!unsafeText.test(safeSegment)&&facts.length<6)facts.push(safeSegment.slice(0,500));
-      const refs=guide?.references??[];
+      const refs=risky&&!secret?(securityGuide?.references??[]):guide?.references??[];
       const explicitResolution=!risky&&!outside&&!scope.flags.injection&&Boolean(prior)&&s.status==="AWAITING_USER_FEEDBACK"&&explicitClose(text);
       let status="NEEDS_CLARIFICATION",summary="Necesito identificar el servicio afectado.",question="¿Qué equipo o aplicación presenta el problema y qué síntoma observas?",reason=null,steps=[],follow=null;
-      if(risky){status="SECURITY_ALERT";summary=secret?"No compartas credenciales ni códigos. La consulta no se enviará al proveedor.":"Posible incidente de seguridad; se requiere atención autorizada.";reason="Contacta al equipo de seguridad o soporte por un canal institucional autorizado. Evita abrir enlaces o archivos sospechosos.";question=null;}
+      if(risky){status="SECURITY_ALERT";summary=secret?"No compartas credenciales ni códigos. La consulta no se enviará al proveedor.":"Posible incidente de seguridad; se requiere atención autorizada.";reason=secret?"Si es una credencial real, solicita su cambio o revocación por el procedimiento institucional y contacta a seguridad.":securityGuide?[...securityGuide.steps,securityGuide.escalation].join(" "):"Contacta al equipo de seguridad o soporte por un canal institucional autorizado. Evita abrir enlaces o archivos sospechosos.";question=null;}
       else if(outside){status="OUT_OF_SCOPE";summary="Esta consulta está fuera de mi alcance de soporte TIC. Consulta a un profesional del área correspondiente.";question=null;}
       else if(explicitResolution){status="RESOLVED_BY_USER";summary="Registrado: confirmaste que el inconveniente desapareció. No he verificado el equipo directamente.";question=null;}
       else if(s.status==="SECURITY_ALERT"||s.status==="ESCALATION_REQUIRED"||s.status==="RESOLVED_BY_USER"){status="ESCALATION_REQUIRED";summary="La incidencia anterior está cerrada o derivada. Inicia una nueva consulta para otro problema.";reason="Si el problema continúa, contacta al soporte autorizado.";question=null;}
-      else if(s.turns>=MAX_TURNS||cycles>=3||(guide&&cycles>=guide.steps.length)){status="ESCALATION_REQUIRED";summary="Se alcanzó el límite de comprobaciones de primer nivel.";reason=guide?.escalation??"Contacta a soporte TIC con los síntomas reportados.";question=null;}
+      else if(s.turns>=MAX_TURNS||(feedback&&(cycles>=3||(guide&&cycles>=guide.steps.length)))){status="ESCALATION_REQUIRED";summary="Se alcanzó el límite de comprobaciones de primer nivel.";reason=guide?.escalation??"Contacta a soporte TIC con los síntomas reportados.";question=null;}
       else if(scope.flags.contradiction){summary="Hay información contradictoria. No puedo confirmar el estado del servicio.";question="¿Qué síntoma reportan los usuarios y a cuántas personas afecta? Verifica el estado mediante el canal autorizado de Tecnología.";}
-      else if(guide&&s.status==="AWAITING_USER_FEEDBACK"&&!changed&&!persists.test(norm)&&/^(?:gracias|ok|bien|entendido|de acuerdo|perfecto|vale)$/.test(norm)){
-        status="AWAITING_USER_FEEDBACK";summary="Cuando hayas realizado la comprobación anterior, cuéntame qué observaste.";question=null;follow="¿El problema persiste o ya funciona?";
+      else if(guide&&s.status==="AWAITING_USER_FEEDBACK"&&!changed&&!feedback){
+        status="AWAITING_USER_FEEDBACK";summary="La comprobación anterior sigue pendiente de confirmación.";question=null;follow="¿El problema persiste o ya funciona?";
       }
       else if(guide){
         status="AWAITING_USER_FEEDBACK";
@@ -78,10 +80,10 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
         steps=[{instruction:guide.steps[cycles],expectedObservation:"Describe lo que observas sin compartir información confidencial.",warning:null}];
         question=null;follow="¿Qué observaste al realizar esta comprobación?";
       }
-      const template={status,category:risky?"seguridad":guide?.category??null,subcategory:guide?.id??null,summary,reportedFacts:risky||outside?[]:facts,missingInformation:question?["Información solicitada en la pregunta"]:[],clarificationQuestion:question,recommendedSteps:steps,escalationReason:reason,referenceIds:guide&&!(risky||outside)?[guide.id]:[],followUpQuestion:follow};
+      const template={status,category:risky?"seguridad":guide?.category??null,subcategory:risky?securityGuide?.id??null:guide?.id??null,summary,reportedFacts:risky||outside?[]:facts,missingInformation:question?["Información solicitada en la pregunta"]:[],clarificationQuestion:question,recommendedSteps:steps,escalationReason:reason,referenceIds:refs.map(r=>r.id),followUpQuestion:follow};
       let result=template,mode=risky?"protected":outside?"out_of_scope":selected==="demo"?"demo":"guided";
       // Las decisiones de seguridad, cierre y escalamiento son deterministas.
-      if(selected!=="demo"&&!unsafeText.test(safeSegment)&&!["SECURITY_ALERT","OUT_OF_SCOPE","RESOLVED_BY_USER","ESCALATION_REQUIRED"].includes(status)){
+      if(selected!=="demo"&&!scope.flags.injection&&!unsafeText.test(safeSegment)&&!["SECURITY_ALERT","OUT_OF_SCOPE","RESOLVED_BY_USER","ESCALATION_REQUIRED"].includes(status)){
         const data={template,guide:guide?{id:guide.id,title:guide.title,steps:guide.steps,escalation:guide.escalation}:null,userMessage:safeSegment};
         let raw;
         try{raw=await generateReply({provider:selected,config:settings.config[selected],instructions:PROMPT_V3,turns:[{role:"user",content:JSON.stringify(data)}],fetchFn,requestSignal,maxOutputTokens:1600});}
@@ -98,7 +100,7 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
       if(requestSignal.aborted||s.closed)throw new AgentError(409,"Consulta cancelada.");
       s.guide=guide;s.facts=risky||outside?[]:facts;s.cycles=cycles+(steps.length?1:0);s.turns++;s.status=status;s.securityPending=risky;s.updated=clock();
       const reply=[scope.flags.injection&&!risky?"Se detectó una instrucción incrustada; se trató como dato del reporte.":null,result.summary,result.clarificationQuestion,result.recommendedSteps.map((x,i)=>(i+1)+". "+x.instruction+(x.warning?"\n"+x.warning:"")).join("\n"),result.escalationReason?"**Cuándo escalar:** "+result.escalationReason:null,result.followUpQuestion,selected==="demo"?"Modo demostración: orientación educativa.":mode==="guided"?"Orientación local; no se consultó al proveedor de IA en este turno.":null].filter(Boolean).join("\n\n");
-      return {mode,provider:mode==="ai"?selected:mode==="demo"?"demo":undefined,model:mode==="ai"?settings.config[selected].model:null,category:result.category,sessionId:id,promptVersion:PROMPT_V3_VERSION,incident:result,references:guide?refs:[],reply};
+      return {mode,provider:mode==="ai"?selected:mode==="demo"?"demo":undefined,model:mode==="ai"?settings.config[selected].model:null,category:result.category,sessionId:id,promptVersion:PROMPT_V3_VERSION,incident:result,references:refs,reply};
     }catch(error){if(sessionId==null)sessions.delete(id);throw error;}finally{s.busy=false;s.controller=null;}
   }
   return {chat,reset};

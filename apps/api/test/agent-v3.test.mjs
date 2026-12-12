@@ -68,10 +68,14 @@ test("recuperación específica por síntoma y fuente complementaria",async()=>{
  const e=await a.chat({message:"Excel se congela cuando abro un archivo"},options);
  assert.equal(e.incident.subcategory,"excel-freeze");
  assert.match(e.references[0].url,/excel/);
- assert.equal(queryGuides().length,11);
+ assert.equal(queryGuides().length,35);
 });
 test("V3 no transmite reportes con URLs a un proveedor",async()=>{
  const a=createAgent(),env={AI_PROVIDER:"openai",OPENAI_API_KEY:"fake",OPENAI_MODEL:"test"};
  const r=await a.chat({message:"No puedo imprimir desde https://example.invalid"}, {env,fetchFn:()=>assert.fail("sin red")});
  assert.equal(r.mode,"guided");assert.equal(r.incident.reportedFacts.length,0);
 });
+
+test("V3 catálogo tiene 30 guías específicas y cinco generales",async()=>{const {CATALOG}=await import("../src/agent-catalog.mjs");assert.equal(CATALOG.length,30);assert.equal(new Set(CATALOG.map(x=>x.id)).size,30);for(const c of ["conectividad","impresion","acceso","correo","aplicaciones","seguridad"])assert.equal(CATALOG.filter(g=>g.category===c).length,5);for(const g of CATALOG){assert.ok(g.steps.length<=3);assert.ok(g.references[0].url.startsWith("https://support.microsoft.com/"));}});
+test("V3 no consume pasos por una respuesta ambigua y entiende seguimiento extenso",async()=>{const a=createAgent();const r=await a.chat({message:"Mi impresora no imprime"},options);const ack=await a.chat({message:"Gracias",sessionId:r.sessionId},options);assert.equal(ack.incident.recommendedSteps.length,0);const next=await a.chat({message:"Sigue igual desde esta mañana",sessionId:r.sessionId},options);assert.equal(next.incident.status,"AWAITING_USER_FEEDBACK");assert.notEqual(next.incident.recommendedSteps[0].instruction,r.incident.recommendedSteps[0].instruction);});
+test("V3 seguridad recupera guía sin transmitir al proveedor",async()=>{const a=createAgent();const r=await a.chat({message:"Recibí una solicitud MFA no reconocida"},options);assert.equal(r.mode,"protected");assert.equal(r.incident.subcategory,"security-signin");assert.match(r.reply,/no apruebes/i);});
