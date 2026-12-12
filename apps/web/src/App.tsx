@@ -1,3 +1,4 @@
+import { analyzeSecrets } from "../../api/src/secrets.mjs";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   Activity, AlertCircle, ArrowRight, Bot, CheckCircle2, ChevronRight,
@@ -18,11 +19,9 @@ const quickTopics = [
   { id: "correo", title: "Correo y Office", desc: "Mensajes y herramientas", icon: Mail, prompt: "No puedo enviar correos desde Outlook." },
   { id: "aplicaciones", title: "Aplicaciones", desc: "Errores y rendimiento", icon: Laptop, prompt: "Una aplicación de oficina se congela cuando intento utilizarla." }
 ];
-// Protección preliminar del navegador. El backend valida de nuevo; no detecta todos los datos sensibles.
+// Protección preliminar del navegador: misma lógica que el backend (apps/api/src/secrets.mjs).
 function looksLikeSecret(message: string) {
-  const raw = message.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return /(?:^|[\s,;])(?:mi\s+)?(?:contrasena|password|clave(?:\s+de\s+acceso)?|token|api[\s_-]*key|otp|codigo(?:\s+de\s+verificacion)?)\s*(?:(?:actual|personal)\s*)?(?:es|:|=|->)\s*\S{3,}/i.test(raw)
-    || /\b(?:bearer\s+\S{12,}|sk-(?:proj-)?[a-z0-9_-]{12,})\b/i.test(raw);
+  return analyzeSecrets(message).blocked;
 }
 function RichContent({ content }: { content: string }) {
   return <div className="message-rich">
