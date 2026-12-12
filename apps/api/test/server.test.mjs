@@ -43,6 +43,19 @@ test("API local: salud, categorías, conversación de demostración y errores", 
   });
   assert.equal(malformed.status, 400);
 
+  const post=(path,payload)=>fetch(base+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const knowledge=await fetch(base+"/api/knowledge");
+  assert.equal((await knowledge.json()).articles.length,35);
+  const first=await post("/api/agent",{message:"La impresora no imprime",provider:"demo"});
+  assert.equal(first.status,200);
+  const incident=await first.json();
+  assert.equal(incident.incident.status,"AWAITING_USER_FEEDBACK");
+  const follow=await post("/api/agent",{message:"Ya funciona",provider:"demo",sessionId:incident.sessionId});
+  assert.equal((await follow.json()).incident.status,"RESOLVED_BY_USER");
+  const reset=await post("/api/agent/reset",{sessionId:incident.sessionId});
+  assert.equal(reset.status,200);
+  const expired=await post("/api/agent",{message:"Sigue igual",provider:"demo",sessionId:incident.sessionId});
+  assert.equal(expired.status,410);
   const notFound = await fetch(base + "/api/inexistente");
   assert.equal(notFound.status, 404);
 });

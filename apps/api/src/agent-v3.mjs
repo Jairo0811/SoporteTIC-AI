@@ -88,7 +88,9 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
         let raw;
         try{raw=await generateReply({provider:selected,config:settings.config[selected],instructions:PROMPT_V3,turns:[{role:"user",content:JSON.stringify(data)}],fetchFn,requestSignal,maxOutputTokens:1600});}
         catch(e){if(e instanceof ProviderError)throw new AgentError(e.status,e.message);throw e;}
-        const checked=validateV3(raw,{retrievedIds:template.referenceIds,allowedStatuses:[status],resolutionConfirmed:explicitResolution,securityPending:risky});
+        // Acepta exclusivamente un objeto JSON o un bloque JSON completo, nunca texto adicional.
+        const fenced=raw.match(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i);
+        const checked=validateV3(fenced?fenced[1]:raw,{retrievedIds:template.referenceIds,allowedStatuses:[status],resolutionConfirmed:explicitResolution,securityPending:risky});
         if(!checked.ok)throw new AgentError(502,"La respuesta V3 no respetó el contrato. No se actualizó el diagnóstico.");
         const v=checked.value;
         for(const key of ["status","category","subcategory","reportedFacts","missingInformation","recommendedSteps","referenceIds","escalationReason"]){
