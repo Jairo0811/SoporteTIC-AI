@@ -38,4 +38,9 @@ if (args.length !== 2 || !["--out","--out-v3","--review"].includes(args[0])) {
   writeFileSync(args[1],JSON.stringify(report,null,2)+"\n",{flag:"wx"});
   console.log(JSON.stringify(summarizeReview(runs,cases),null,2));
   console.log("Registro creado. Completa review manualmente; las notas pendientes no son aprobaciones.");
+  const failures=runs.filter(row=>row.error).length;
+  if(failures){
+    console.error("El laboratorio registró "+failures+" errores de ejecución.");
+    process.exitCode=1;
+  }
 }
