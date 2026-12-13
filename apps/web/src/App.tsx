@@ -121,7 +121,10 @@ export default function App() {
       });
       const data = await response.json() as ApiResult & { error?: string };
       if (version !== conversationVersion.current) return;
-      if (!response.ok) throw new Error(data.error || "No se pudo procesar la consulta.");
+      if (!response.ok) {
+        if (response.status === 410) { agentSession.current = null; setIncident(null); } // sesión caducada: la siguiente consulta abre una nueva
+        throw new Error(data.error || "No se pudo procesar la consulta.");
+      }
       if(data.sessionId)agentSession.current=data.sessionId;
       setIncident(data.incident??null);
       setEntries((prev) => [
