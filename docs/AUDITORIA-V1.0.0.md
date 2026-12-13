@@ -84,7 +84,7 @@ Los cinco defectos confirmados tienen parche pequeño y prueba de regresión. **
 6. **Evaluación comparativa V2.1/V3 sin evidencia de calidad:** `run-lab.mjs` solo genera registros sin revisión humana (`reviewed: 0`, `pending: 12`); lo único medido es la consistencia determinista del demo (6/6). Las 35 guías y su contenido se verificaron estructuralmente (sin ids duplicados, todas con referencia de `support.microsoft.com`), **no su exactitud técnica ni que las URL sigan vigentes.**
 
 ## 5. Riesgo residual
-- Prueba intermitente: **una vez** (de ~30 ejecuciones) el clon limpio con parches dio 74/75 y no pude identificar la prueba (salida perdida); no se repitió en 20 ejecuciones consecutivas. No hay temporizadores en las pruebas, solo `server.listen(0)`. Debe vigilarse en CI y en Windows.
+- Una de mis pruebas nuevas (A-04) dependía de que existiera `apps/web/dist`: en un clon limpio sin `npm run build` —y en la CI, que prueba antes de compilar— fallaba (74/75). **Causa comprobada y corregida**; las 68 pruebas originales no mostraron inestabilidad en ninguna de las ejecuciones.
 - Validador y detector de secretos son heurísticas en español.
 - Sesiones solo en memoria y ligadas al id (UUID aleatorio, no a un cliente).
 
@@ -105,7 +105,7 @@ Variables nuevas (opcionales): `ALLOWED_HOSTS`, `AGENT_MAX_SESSIONS_PER_CLIENT`.
 ## 8. Checklist de lanzamiento v1.0.0
 **Bloqueantes técnicos**
 - [ ] Aplicar los parches A-01, A-02 y A-04 y reejecutar `npm ci && npm test && npm run build` en Windows.
-- [ ] Tres ejecuciones consecutivas limpias de `npm test` (para descartar la prueba intermitente).
+- [ ] `npm test` en un clon limpio **sin** compilar (como hace la CI) y luego tras `npm run build`: ambos 75/75.
 - [ ] Prueba manual de A-04 con el frontend (`npm run dev` y `npm start`).
 
 **Bloqueantes de evidencia (académicos)**
@@ -117,4 +117,4 @@ Variables nuevas (opcionales): `ALLOWED_HOSTS`, `AGENT_MAX_SESSIONS_PER_CLIENT`.
 - [ ] Respaldo local ante errores de transporte; Structured Outputs en OpenAI/Claude; soporte de proxy de confianza.
 
 ## 9. Dictamen
-**CONDITIONAL GO**, condicionado a: (1) aplicar y verificar los parches A-01, A-02 y A-04; (2) resolver o descartar la prueba intermitente; (3) incorporar al menos una evaluación real con revisión humana. No hay hallazgos críticos ni incumplimiento de las restricciones del proyecto.
+**CONDITIONAL GO**, condicionado a: (1) aplicar y verificar los parches A-01, A-02 y A-04; (2) confirmar las pruebas en clon limpio y en CI; (3) incorporar al menos una evaluación real con revisión humana. No hay hallazgos críticos ni incumplimiento de las restricciones del proyecto.

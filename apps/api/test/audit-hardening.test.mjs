@@ -93,7 +93,8 @@ test("A-04 la API exige JSON, Host permitido y mismo origen", async (t) => {
   process.env.ALLOWED_HOSTS = "soporte.itla.example";
   assert.equal((await raw(port, { headers: { host: "soporte.itla.example", "content-type": "application/json" }, body })).status, 200);
   delete process.env.ALLOWED_HOSTS;
-  assert.equal((await raw(port, { method: "GET", path: "/", headers: { host: "cualquiera.example" } })).status, 200, "los archivos estáticos no se restringen");
+  // Los estáticos no se restringen por Host. Sin `npm run build` el servidor responde 404 (no hay dist): lo relevante es que no sea 421.
+  assert.notEqual((await raw(port, { method: "GET", path: "/", headers: { host: "cualquiera.example" } })).status, 421, "los archivos estáticos no se restringen");
 });
 
 // ---- A-05 (baja): una consulta ajena no destruye el diagnóstico ----
