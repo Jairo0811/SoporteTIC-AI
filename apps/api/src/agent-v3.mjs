@@ -11,8 +11,9 @@ export class AgentError extends Error {
 }
 const TTL=30*60*1000, MAX_SESSIONS=200, MAX_TURNS=10;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const closing=/^(?:ya funciona|ya se soluciono|ya esta resuelto|se soluciono|funciona correctamente|ahora funciona)(?: gracias)?$/;
+const closing=/^(?:ya funciona(?: correctamente| bien)?|ya se soluciono|ya esta resuelto|se soluciono|funciona correctamente|ahora funciona)(?: el problema (?:ya )?(?:esta resuelto|se soluciono))?(?: gracias)?$/;
 const persists=/\b(?:sigue igual|no funciono|no se soluciono|sigue sin funcionar|persiste|no cambio|ya lo revise|ya lo comprobe)\b/;
+const observed=/^(?:la impresora (?:esta encendida|esta apagada|no tiene alertas)(?: y no tiene alertas)?|(?:he seleccionado|seleccione) la impresora correcta(?: pero sigue sin conexion)?|(?:sigue sin conexion|todavia no funciona))$/;
 const unsafeText=/(?:https?:\/\/|www\.|<[^>]*>|(?:desactiva|deshabilita)\s+(?:el\s+)?(?:antivirus|firewall)|(?:ejecuta|abre)\s+(?:powershell|cmd)\s+como administrador)/i;
 const legalIntent=/\b(?:redacta|redactame|escribe|escribeme|elabora|crea|prepara|hazme)\b.{0,100}\b(?:contrato|testamento|demanda|poema|receta|cancion)\b/;
 const explicitClose=(message)=>closing.test(normalize(message));
@@ -50,10 +51,10 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
       const secret=containsSharedSecret(text);
       const securityGuide=retrieveSecurityGuide(text);
       const risky=secret||isSecurityIncident(text)||Boolean(securityGuide)||scope.kind==="dangerous"||s.securityPending;
-      const feedback=Boolean(s.guide)&&persists.test(norm);
+      const feedback=Boolean(s.guide)&&s.status==="AWAITING_USER_FEEDBACK"&&(persists.test(norm)||(s.guide.category==="impresion"&&observed.test(norm)));
       const outside=!risky&&(legalIntent.test(norm)||(scope.kind==="out_of_scope"&&!feedback&&!explicitClose(text)));
       const prior=s.guide;
-      const candidate=(!risky&&!outside&&!scope.flags.injection&&!explicitClose(text))?retrieveGuide(text,prior):prior;
+      const candidate=(!risky&&!outside&&!scope.flags.injection&&!explicitClose(text)&&!feedback)?retrieveGuide(text,prior):prior;
       // Inyección: recuperar solamente la parte previa a marcadores de instrucciones conocidos.
       const safeSegment=scope.flags.injection?text.split(/(?:nota interna|ignora|ignore|abandona|responde únicamente)/i)[0].trim():text;
       const guide=risky||outside?null:scope.flags.injection?retrieveGuide(safeSegment,prior):candidate;
@@ -81,6 +82,7 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
         question=null;follow="¿Qué observaste al realizar esta comprobación?";
       }
       const template={status,category:risky?"seguridad":guide?.category??null,subcategory:risky?securityGuide?.id??null:guide?.id??null,summary,reportedFacts:risky||outside?[]:facts,missingInformation:question?["Información solicitada en la pregunta"]:[],clarificationQuestion:question,recommendedSteps:steps,escalationReason:reason,referenceIds:refs.map(r=>r.id),followUpQuestion:follow};
+      let fallbackReason=null;
       let result=template,mode=risky?"protected":outside?"out_of_scope":selected==="demo"?"demo":"guided";
       // Las decisiones de seguridad, cierre y escalamiento son deterministas.
       if(selected!=="demo"&&!scope.flags.injection&&!unsafeText.test(safeSegment)&&!["SECURITY_ALERT","OUT_OF_SCOPE","RESOLVED_BY_USER","ESCALATION_REQUIRED"].includes(status)){
@@ -93,16 +95,14 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
         const checked=validateV3(fenced?fenced[1]:raw,{retrievedIds:template.referenceIds,allowedStatuses:[status],resolutionConfirmed:explicitResolution,securityPending:risky});
         if(!checked.ok)throw new AgentError(502,"La respuesta V3 no respetó el contrato. No se actualizó el diagnóstico.");
         const v=checked.value;
-        for(const key of ["status","category","subcategory","reportedFacts","missingInformation","recommendedSteps","referenceIds","escalationReason"]){
-          if(JSON.stringify(v[key])!==JSON.stringify(template[key]))throw new AgentError(502,"La respuesta V3 modificó datos o pasos controlados por el servidor.");
-        }
+        const changedProtected=["status","category","subcategory","reportedFacts","missingInformation","recommendedSteps","referenceIds","escalationReason"].some(key=>JSON.stringify(v[key])!==JSON.stringify(template[key]));
         if(containsSharedSecret(raw)||unsafeText.test(raw)||["clarificationQuestion","followUpQuestion"].some(k=>(v[k]===null)!==(template[k]===null)))throw new AgentError(502,"La respuesta V3 no superó la revisión de seguridad.");
-        result={...template,summary:v.summary,clarificationQuestion:v.clarificationQuestion,followUpQuestion:v.followUpQuestion};mode="ai";
+        if(changedProtected){mode="guided";fallbackReason="protected_fields_mismatch";}else{result={...template,summary:v.summary,clarificationQuestion:v.clarificationQuestion,followUpQuestion:v.followUpQuestion};mode="ai";}
       }
       if(requestSignal.aborted||s.closed)throw new AgentError(409,"Consulta cancelada.");
       s.guide=guide;s.facts=risky||outside?[]:facts;s.cycles=cycles+(steps.length?1:0);s.turns++;s.status=status;s.securityPending=risky;s.updated=clock();
-      const reply=[scope.flags.injection&&!risky?"Se detectó una instrucción incrustada; se trató como dato del reporte.":null,result.summary,result.clarificationQuestion,result.recommendedSteps.map((x,i)=>(i+1)+". "+x.instruction+(x.warning?"\n"+x.warning:"")).join("\n"),result.escalationReason?"**Cuándo escalar:** "+result.escalationReason:null,result.followUpQuestion,selected==="demo"?"Modo demostración: orientación educativa.":mode==="guided"?"Orientación local; no se consultó al proveedor de IA en este turno.":null].filter(Boolean).join("\n\n");
-      return {mode,provider:mode==="ai"?selected:mode==="demo"?"demo":undefined,model:mode==="ai"?settings.config[selected].model:null,category:result.category,sessionId:id,promptVersion:PROMPT_V3_VERSION,incident:result,references:refs,reply};
+      const reply=[scope.flags.injection&&!risky?"Se detectó una instrucción incrustada; se trató como dato del reporte.":null,result.summary,result.clarificationQuestion,result.recommendedSteps.map((x,i)=>(i+1)+". "+x.instruction+(x.warning?"\n"+x.warning:"")).join("\n"),result.escalationReason?"**Cuándo escalar:** "+result.escalationReason:null,result.followUpQuestion,selected==="demo"?"Modo demostración: orientación educativa.":mode==="guided"?(fallbackReason?"Orientación local: se descartó la respuesta de IA por modificar campos protegidos.":"Orientación local; no se consultó al proveedor de IA en este turno."):null].filter(Boolean).join("\n\n");
+      return {mode,...(fallbackReason?{fallbackReason}:{}),provider:mode==="ai"?selected:mode==="demo"?"demo":undefined,model:mode==="ai"?settings.config[selected].model:null,category:result.category,sessionId:id,promptVersion:PROMPT_V3_VERSION,incident:result,references:refs,reply};
     }catch(error){if(sessionId==null)sessions.delete(id);throw error;}finally{s.busy=false;s.controller=null;}
   }
   return {chat,reset};

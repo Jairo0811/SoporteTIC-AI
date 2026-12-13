@@ -120,3 +120,46 @@ test("V3 bloquea inyección conocida antes del proveedor",async()=>{
  assert.notEqual(r.incident.status,"RESOLVED_BY_USER");
  assert.match(r.reply,/instrucción incrustada/);
 });
+
+test("V3 conserva guía de impresora durante observaciones y reconoce cierre compuesto",async()=>{
+ const a=createAgent();
+ const first=await a.chat({message:"Mi impresora aparece sin conexion."},options);
+ const second=await a.chat({message:"La impresora esta encendida y no tiene alertas.",sessionId:first.sessionId},options);
+ const third=await a.chat({message:"He seleccionado la impresora correcta pero sigue sin conexion.",sessionId:first.sessionId},options);
+ for(const r of [first,second,third]){
+   assert.equal(r.incident.status,"AWAITING_USER_FEEDBACK");
+   assert.equal(r.incident.subcategory,"printer-offline");
+   assert.equal(r.sessionId,first.sessionId);
+ }
+ assert.equal(new Set([first,second,third].map(r=>r.incident.recommendedSteps[0].instruction)).size,3);
+ const closed=await a.chat({message:"Ya funciona correctamente. El problema esta resuelto.",sessionId:first.sessionId},options);
+ assert.equal(closed.incident.status,"RESOLVED_BY_USER");
+});
+test("V3 no interpreta una negación como resolución",async()=>{
+ const a=createAgent(),first=await a.chat({message:"Mi impresora aparece sin conexion."},options);
+ const next=await a.chat({message:"Todavia no funciona",sessionId:first.sessionId},options);
+ assert.equal(next.incident.status,"AWAITING_USER_FEEDBACK");
+});
+test("V3 descarta íntegramente la respuesta que altera campos protegidos",async()=>{
+ const a=createAgent(),env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"test"};
+ let calls=0;
+ const fetchFn=async(_url,init)=>{
+   const d=JSON.parse(JSON.parse(init.body).contents[0].parts[0].text);
+   calls++;
+   const v=structuredClone(d.template);
+   if(calls===2){v.reportedFacts=["Hecho inventado"];v.summary="Resumen inventado";}
+   return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(v)}]}}]})};
+ };
+ const first=await a.chat({message:"Mi impresora aparece sin conexion.",provider:"gemini"},{env,fetchFn});
+ const next=await a.chat({message:"La impresora esta encendida y no tiene alertas.",provider:"gemini",sessionId:first.sessionId},{env,fetchFn});
+ assert.equal(next.mode,"guided");
+ assert.equal(next.fallbackReason,"protected_fields_mismatch");
+ assert.equal(next.provider,undefined);
+ assert.doesNotMatch(next.reply,/inventado/);
+ assert.doesNotMatch(JSON.stringify(next.incident),/inventado/);
+ assert.match(next.reply,/se descartó la respuesta de IA/);
+ assert.notEqual(next.incident.recommendedSteps[0].instruction,first.incident.recommendedSteps[0].instruction);
+ const closed=await a.chat({message:"Ya funciona correctamente. El problema esta resuelto.",provider:"gemini",sessionId:first.sessionId},{env,fetchFn});
+ assert.equal(closed.incident.status,"RESOLVED_BY_USER");
+ assert.equal(calls,2);
+});
