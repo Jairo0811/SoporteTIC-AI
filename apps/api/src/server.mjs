@@ -35,6 +35,21 @@ async function bodyJson(req) {
     throw new RequestError(400, "Se esperaba JSON válido.");
   }
 }
+// Protección de la API local frente a CSRF «simple» y DNS rebinding: Host permitido, mismo origen y JSON obligatorio.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+function guardApi(req) {
+  const host = String(req.headers.host || "").toLowerCase();
+  let name; try { name = new URL("http://" + host).hostname; } catch { name = null; }
+  const extra = new Set((process.env.ALLOWED_HOSTS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean));
+  if (!name || !(LOCAL_HOSTS.has(name) || extra.has(name))) throw new RequestError(421, "Host no permitido.");
+  if (req.headers.origin !== undefined) {
+    let origin; try { origin = new URL(req.headers.origin); } catch { throw new RequestError(403, "Origen no permitido."); }
+    if (origin.host.toLowerCase() !== host) throw new RequestError(403, "Origen no permitido.");
+  }
+  if (req.method === "POST" && String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json") {
+    throw new RequestError(415, "Content-Type debe ser application/json.");
+  }
+}
 function rateLimit(req) {
   const now = Date.now();
   const ip = req.socket.remoteAddress || "unknown";
@@ -79,6 +94,7 @@ export const server = createServer(async (req, res) => {
   res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   try {
     const url = new URL(req.url || "/", "http://localhost");
+    if (url.pathname.startsWith("/api/")) guardApi(req);
     if (req.method === "GET" && url.pathname === "/api/health") {
       const info = publicProviders();
       const active = info.providers.find(p => p.id === info.defaultProvider);
@@ -94,13 +110,14 @@ export const server = createServer(async (req, res) => {
       return json(res,200,{articles:queryGuides((url.searchParams.get("q")||"").slice(0,120)),status:"educational"});
     }
     if (req.method === "POST" && url.pathname === "/api/agent/reset") {
+      if (!rateLimit(req)) return json(res, 429, { error: "Demasiadas solicitudes." });
       const body=await bodyJson(req);agent.reset(body?.sessionId);return json(res,200,{ok:true});
     }
     if (req.method === "POST" && url.pathname === "/api/agent") {
       if (!rateLimit(req)) return json(res,429,{error:"Demasiadas solicitudes."});
       const controller=new AbortController();
       res.once("close",()=>{if(!res.writableEnded)controller.abort();});
-      const result=await agent.chat(await bodyJson(req),{signal:controller.signal});
+      const result=await agent.chat(await bodyJson(req),{signal:controller.signal,clientId:req.socket.remoteAddress});
       if(!res.destroyed)return json(res,200,result);
       return;
     }
