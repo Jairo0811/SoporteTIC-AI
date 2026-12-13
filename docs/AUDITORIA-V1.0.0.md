@@ -1,7 +1,7 @@
 # SoporteTIC-AI — Auditoría técnica independiente previa a v1.0.0
 
 - **Commit auditado:** `b3848cec26f9b10b66b9623c5cb67213d5253083` (`fix/gemini-v3-stabilization`). El ZIP adjunto es idéntico a ese commit salvo los saltos de línea CRLF (comprobado con `diff -r --strip-trailing-cr`).
-- **Rama con correcciones:** `audit/v1-hardening` (4 commits sobre `b3848ce`). No se tocó `main` ni el PR #4.
+- **Rama con correcciones:** `audit/v1-hardening` (5 commits sobre `b3848ce`). No se tocó `main` ni el PR #4.
 - **Auditor:** Claude (Anthropic). Revisión por ChatGPT y aprobación final de Jairo pendientes.
 
 ## 1. Resumen ejecutivo
@@ -95,7 +95,7 @@ Concurrencia en la misma sesión (409), `reset` con petición en vuelo (409 y lu
 ```powershell
 git fetch origin
 git checkout fix/gemini-v3-stabilization
-git am 0001-*.patch 0002-*.patch 0003-*.patch 0004-*.patch   # o: git pull .\soportetic-audit-v1.bundle audit/v1-hardening
+git am 0001-*.patch … 0005-*.patch   # o: git pull .\soportetic-audit-v1.bundle audit/v1-hardening
 npm ci
 npm test        # esperado: 75 pass, 0 fail
 npm run build
