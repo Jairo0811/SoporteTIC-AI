@@ -3,7 +3,7 @@ import { containsSharedSecret, isSecurityIncident, normalize } from "./knowledge
 import { classify } from "./scope.mjs";
 import { retrieveGuide, retrieveSecurityGuide } from "./agent-knowledge.mjs";
 import { PROVIDERS, providerConfig, generateReply, ProviderError } from "./providers.mjs";
-import { validateV3 } from "./v3-contract.mjs";
+import { validateV3, validateLinguistic, LINGUISTIC_SCHEMA } from "./v3-contract.mjs";
 import { PROMPT_V3, PROMPT_V3_VERSION } from "./prompt-v3.mjs";
 
 export class AgentError extends Error {
@@ -88,22 +88,18 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
       if(selected!=="demo"&&!scope.flags.injection&&!unsafeText.test(safeSegment)&&!["SECURITY_ALERT","OUT_OF_SCOPE","RESOLVED_BY_USER","ESCALATION_REQUIRED"].includes(status)){
         const data={template,guide:guide?{id:guide.id,title:guide.title,steps:guide.steps,escalation:guide.escalation}:null,userMessage:safeSegment};
         let raw;
-        try{raw=await generateReply({provider:selected,config:settings.config[selected],instructions:PROMPT_V3,turns:[{role:"user",content:JSON.stringify(data)}],fetchFn,requestSignal,maxOutputTokens:1600});}
-        catch(e){if(e instanceof ProviderError)throw new AgentError(e.status,e.message);throw e;}
+        try{raw=await generateReply({provider:selected,config:settings.config[selected],instructions:PROMPT_V3,turns:[{role:"user",content:JSON.stringify(data)}],fetchFn,requestSignal,maxOutputTokens:1600,responseJsonSchema:LINGUISTIC_SCHEMA});}
+        catch(e){if(requestSignal.aborted)throw new AgentError(409,"Consulta cancelada.");if(e instanceof ProviderError){if(e.code==="unsafe_model_output"||e.code==="invalid_contract")fallbackReason=e.code;else throw new AgentError(e.status,e.message);}else throw e;}
         // Acepta exclusivamente un objeto JSON o un bloque JSON completo, nunca texto adicional.
-        const fenced=raw.match(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i);
-        const checked=validateV3(fenced?fenced[1]:raw,{retrievedIds:template.referenceIds,allowedStatuses:[status],resolutionConfirmed:explicitResolution,securityPending:risky});
-        if(!checked.ok){
-          fallbackReason="invalid_contract";
-        }else{
-          const v=checked.value;
-          const changedProtected=["status","category","subcategory","reportedFacts","missingInformation","recommendedSteps","referenceIds","escalationReason"].some(key=>JSON.stringify(v[key])!==JSON.stringify(template[key]));
-          if(containsSharedSecret(raw)||unsafeText.test(raw)||["clarificationQuestion","followUpQuestion"].some(k=>(v[k]===null)!==(template[k]===null))){
-            fallbackReason="unsafe_model_output";
-          }else if(changedProtected){
-            fallbackReason="protected_fields_mismatch";
-          }else{
-            result={...template,summary:v.summary,clarificationQuestion:v.clarificationQuestion,followUpQuestion:v.followUpQuestion};mode="ai";
+        if(!fallbackReason){
+          const fenced=raw.match(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i);
+          const checked=validateLinguistic(fenced?fenced[1]:raw,template);
+          if(!checked.ok)fallbackReason=checked.reason;
+          else if(containsSharedSecret(raw)||unsafeText.test(raw)||containsSharedSecret(JSON.stringify(checked.value))||unsafeText.test(JSON.stringify(checked.value)))fallbackReason="unsafe_model_output";
+          else{
+            const rebuilt=validateV3({...template,...checked.value},{retrievedIds:template.referenceIds,allowedStatuses:[status],resolutionConfirmed:explicitResolution,securityPending:risky});
+            if(!rebuilt.ok)fallbackReason="invalid_contract";
+            else{result=rebuilt.value;mode="ai";}
           }
         }
       }

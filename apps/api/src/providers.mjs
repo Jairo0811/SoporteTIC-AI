@@ -21,7 +21,7 @@ export function publicProviders(env = process.env) {
 }
 
 export class ProviderError extends Error {
-  constructor(message, status = 502) { super(message); this.status = status; }
+  constructor(message, status = 502, code) { super(message); this.status = status; this.code = code; }
 }
 
 async function post(fetchFn, url, headers, body, signal) {
@@ -47,7 +47,7 @@ const join = (parts) => parts.filter(part => typeof part === "string").join("\n"
 const arr = (v) => Array.isArray(v) ? v : [];
 const safeId = (id) => typeof id === "string" && /^[a-zA-Z0-9-]{1,128}$/.test(id);
 
-export async function generateReply({ provider, config, instructions, turns, fetchFn = fetch, requestSignal, maxOutputTokens }) {
+export async function generateReply({ provider, config, instructions, turns, fetchFn = fetch, requestSignal, maxOutputTokens, responseJsonSchema }) {
   const timeout = AbortSignal.timeout(45000);
   const signal = requestSignal ? AbortSignal.any([timeout, requestSignal]) : timeout;
   let reply = "";
@@ -62,8 +62,14 @@ export async function generateReply({ provider, config, instructions, turns, fet
       { "x-goog-api-key": config.key },
       { systemInstruction: { parts: [{ text: instructions }] },
         contents: turns.map(t => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] })),
-        generationConfig: { maxOutputTokens: maxOutputTokens ?? 1024 } }, signal);
-    reply = join(arr(data?.candidates?.[0]?.content?.parts).filter(p => !p?.thought).map(p => p?.text));
+        generationConfig: { maxOutputTokens: maxOutputTokens ?? 1024, ...(responseJsonSchema ? {responseMimeType:"application/json",responseJsonSchema} : {}) } }, signal);
+    const candidate=data?.candidates?.[0];
+    if(data?.promptFeedback?.blockReason||["SAFETY","PROHIBITED_CONTENT","BLOCKLIST","RECITATION","SPII"].includes(candidate?.finishReason))
+      throw new ProviderError("Gemini bloqueó la respuesta.",502,"unsafe_model_output");
+    if(candidate?.finishReason&&candidate.finishReason!=="STOP")
+      throw new ProviderError("Gemini no completó la respuesta.",502,"invalid_contract");
+    reply = arr(candidate?.content?.parts).filter(p=>!p?.thought&&typeof p?.text==="string").map(p=>p.text).join("").trim();
+    if(!reply)throw new ProviderError("Gemini no produjo texto.",502,"invalid_contract");
   } else if (provider === "anthropic") {
     const data = await post(fetchFn, "https://api.anthropic.com/v1/messages",
       { "x-api-key": config.key, "anthropic-version": "2023-06-01" },

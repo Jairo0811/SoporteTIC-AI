@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAgent } from "../src/agent-v3.mjs";
 import { queryGuides } from "../src/agent-knowledge.mjs";
+const linguistic=({summary,clarificationQuestion,followUpQuestion})=>({summary,clarificationQuestion,followUpQuestion});
 const options={env:{AI_PROVIDER:"demo"},fetchFn:()=>assert.fail("sin red")};
 test("V3 conserva categoría y avanza pasos sin repetirlos",async()=>{
  const a=createAgent();const first=await a.chat({message:"Mi impresora no imprime"},options);
@@ -49,7 +50,7 @@ test("V3 consulta al proveedor con RISEN y rechaza contrato inválido",async()=>
    const body=JSON.parse(init.body);
    assert.match(body.instructions,/ROLE/);assert.equal(body.store,false);
    const data=JSON.parse(body.input[0].content);
-   return {ok:true,json:async()=>({output_text:JSON.stringify(data.template)})};
+   return {ok:true,json:async()=>({output_text:JSON.stringify(linguistic(data.template))})};
  };
  const r=await a.chat({message:"La impresora no imprime"},{env,fetchFn});
  assert.equal(r.mode,"ai");assert.equal(r.promptVersion,"3.0.0");
@@ -95,12 +96,12 @@ test("V3 Gemini y Claude: transporte simulado, contrato completo y sin credencia
        assert.match(url,/generativelanguage\.googleapis\.com/);
        assert.match(body.systemInstruction.parts[0].text,/RISEN|ROLE/);
        const d=JSON.parse(body.contents[0].parts[0].text);
-       return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(d.template)}]}}]})};
+       return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(linguistic(d.template))}]}}]})};
      }
      assert.match(url,/api\.anthropic\.com/);
      assert.match(body.system,/ROLE/);
      const d=JSON.parse(body.messages[0].content);
-     return {ok:true,json:async()=>({content:[{type:"text",text:"\x60\x60\x60json\n"+JSON.stringify(d.template)+"\n\x60\x60\x60"}]})};
+     return {ok:true,json:async()=>({content:[{type:"text",text:"\x60\x60\x60json\n"+JSON.stringify(linguistic(d.template))+"\n\x60\x60\x60"}]})};
    };
    const r=await a.chat({message:"Mi impresora no imprime",provider},{env,fetchFn});
    assert.equal(r.mode,"ai");
@@ -150,7 +151,7 @@ test("V3 descarta íntegramente la respuesta que altera campos protegidos",async
  const fetchFn=async(_url,init)=>{
    const d=JSON.parse(JSON.parse(init.body).contents[0].parts[0].text);
    calls++;
-   const v=structuredClone(d.template);
+   const v=linguistic(d.template);
    if(calls===2){v.reportedFacts=["Hecho inventado"];v.summary="Resumen inventado";}
    return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(v)}]}}]})};
  };
@@ -174,7 +175,7 @@ test("V3 completa el recorrido pese a JSON inválido en el tercer turno",async()
  const fetchFn=async(_url,init)=>{
    const d=JSON.parse(JSON.parse(init.body).contents[0].parts[0].text);
    calls++;
-   const text=calls===3?'{"status":"RESOLVED_BY_USER"}':JSON.stringify(d.template);
+   const text=calls===3?'{"summary":"truncado"':JSON.stringify(linguistic(d.template));
    return {ok:true,json:async()=>({candidates:[{content:{parts:[{text}]}}]})};
  };
  const messages=["Mi impresora aparece sin conexion.","La impresora esta encendida y no tiene alertas.","He seleccionado la impresora correcta pero sigue sin conexion.","Ya funciona correctamente. El problema esta resuelto."];
@@ -192,10 +193,23 @@ test("V3 descarta salida insegura sin reproducirla",async()=>{
  const a=createAgent(),env={OPENAI_API_KEY:"fake"};
  const fetchFn=async(_url,init)=>{
    const d=JSON.parse(JSON.parse(init.body).input[0].content);
-   return {ok:true,json:async()=>({output_text:JSON.stringify({...d.template,summary:"Desactiva el antivirus y visita https://example.invalid"})})};
+   return {ok:true,json:async()=>({output_text:JSON.stringify({...linguistic(d.template),summary:"Desactiva el antivirus y visita https://example.invalid"})})};
  };
  const r=await a.chat({message:"Mi impresora no imprime",provider:"openai"},{env,fetchFn});
  assert.equal(r.mode,"guided");
  assert.equal(r.fallbackReason,"unsafe_model_output");
  assert.doesNotMatch(JSON.stringify(r.incident),/example.invalid|Desactiva el antivirus/);
+});
+
+test("V3 Gemini solicita esquema lingüístico y descarta bloqueos y truncamientos",async()=>{
+ const a=createAgent(),env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"test"};
+ for(const [payload,reason] of [[{candidates:[{finishReason:"MAX_TOKENS"}]},"invalid_contract"],[{promptFeedback:{blockReason:"SAFETY"}},"unsafe_model_output"],[{candidates:[]},"invalid_contract"]]){
+ const r=await a.chat({message:"Mi impresora no imprime",provider:"gemini"},{env,fetchFn:async(_url,init)=>{
+ const cfg=JSON.parse(init.body).generationConfig;
+ assert.equal(cfg.responseMimeType,"application/json");
+ assert.deepEqual(cfg.responseJsonSchema.required,["summary","clarificationQuestion","followUpQuestion"]);
+ return {ok:true,json:async()=>payload};
+ }});
+ assert.equal(r.mode,"guided");assert.equal(r.fallbackReason,reason);assert.equal(r.incident.status,"AWAITING_USER_FEEDBACK");
+ }
 });

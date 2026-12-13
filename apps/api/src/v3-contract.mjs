@@ -34,3 +34,16 @@ export function validateV3(raw, context = {}) {
   if (["ESCALATION_REQUIRED","SECURITY_ALERT"].includes(v.status) && !str(v.escalationReason)) errors.push("falta razón de escalamiento");
   return errors.length ? {ok:false,errors} : {ok:true,value:v};
 }
+
+const linguisticFields=["summary","clarificationQuestion","followUpQuestion"];
+export const LINGUISTIC_SCHEMA={type:"object",additionalProperties:false,properties:{summary:{type:"string"},clarificationQuestion:{type:["string","null"]},followUpQuestion:{type:["string","null"]}},required:linguisticFields};
+export function validateLinguistic(raw,template){
+  let v;
+  if(typeof raw!=="string"||raw.length>24000)return {ok:false,reason:"invalid_contract"};
+  try{v=JSON.parse(raw);}catch{return {ok:false,reason:"invalid_contract"};}
+  if(!record(v))return {ok:false,reason:"invalid_contract"};
+  if(Object.keys(v).some(k=>!linguisticFields.includes(k)))return {ok:false,reason:"protected_fields_mismatch"};
+  if(!exact(v,linguisticFields)||!str(v.summary,1500)||!nullable(v.clarificationQuestion)||!nullable(v.followUpQuestion))return {ok:false,reason:"invalid_contract"};
+  if(["clarificationQuestion","followUpQuestion"].some(k=>(v[k]===null)!==(template[k]===null)))return {ok:false,reason:"unsafe_model_output"};
+  return {ok:true,value:v};
+}
