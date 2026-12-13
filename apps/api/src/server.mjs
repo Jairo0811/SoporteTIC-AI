@@ -4,6 +4,8 @@ import { resolve, dirname, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleChat, RequestError } from "./assistant.mjs";
 import { ARTICLES } from "./knowledge.mjs";
+import { agent, AgentError } from "./agent-v3.mjs";
+import { queryGuides } from "./agent-knowledge.mjs";
 import { publicProviders } from "./providers.mjs";
 
 const dirnameHere = dirname(fileURLToPath(import.meta.url));
@@ -88,6 +90,20 @@ export const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/categories") {
       return json(res, 200, { categories: ARTICLES.map(({ id, title }) => ({ id, title })) });
     }
+    if (req.method === "GET" && url.pathname === "/api/knowledge") {
+      return json(res,200,{articles:queryGuides((url.searchParams.get("q")||"").slice(0,120)),status:"educational"});
+    }
+    if (req.method === "POST" && url.pathname === "/api/agent/reset") {
+      const body=await bodyJson(req);agent.reset(body?.sessionId);return json(res,200,{ok:true});
+    }
+    if (req.method === "POST" && url.pathname === "/api/agent") {
+      if (!rateLimit(req)) return json(res,429,{error:"Demasiadas solicitudes."});
+      const controller=new AbortController();
+      res.once("close",()=>{if(!res.writableEnded)controller.abort();});
+      const result=await agent.chat(await bodyJson(req),{signal:controller.signal});
+      if(!res.destroyed)return json(res,200,result);
+      return;
+    }
     if (req.method === "POST" && url.pathname === "/api/chat") {
       if (!rateLimit(req)) return json(res, 429, { error: "Demasiadas solicitudes. Vuelve a intentarlo en un minuto." });
       const result = await handleChat(await bodyJson(req));
@@ -97,8 +113,8 @@ export const server = createServer(async (req, res) => {
     if (req.method !== "GET") return json(res, 405, { error: "Método no permitido." });
     return await serveFile(res, url.pathname);
   } catch (error) {
-    return json(res, error instanceof RequestError ? error.status : 500, {
-      error: error instanceof RequestError ? error.message : "Ocurrió un error interno."
+    return json(res, (error instanceof RequestError || error instanceof AgentError) ? error.status : 500, {
+      error: (error instanceof RequestError || error instanceof AgentError) ? error.message : "Ocurrió un error interno."
     });
   }
 });
