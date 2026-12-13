@@ -53,7 +53,11 @@ test("V3 consulta al proveedor con RISEN y rechaza contrato inválido",async()=>
  };
  const r=await a.chat({message:"La impresora no imprime"},{env,fetchFn});
  assert.equal(r.mode,"ai");assert.equal(r.promptVersion,"3.0.0");
- await assert.rejects(a.chat({message:"La impresora no imprime"},{env,fetchFn:async()=>({ok:true,json:async()=>({output_text:"INCIDENCIA RESUELTA"})})}),{status:502});
+ const invalid=await a.chat({message:"La impresora no imprime"},{env,fetchFn:async()=>({ok:true,json:async()=>({output_text:"INCIDENCIA RESUELTA"})})});
+ assert.equal(invalid.mode,"guided");
+ assert.equal(invalid.fallbackReason,"invalid_contract");
+ assert.equal(invalid.incident.status,"AWAITING_USER_FEEDBACK");
+ assert.doesNotMatch(invalid.reply,/INCIDENCIA RESUELTA/);
 });
 test("catálogo educativo recupera Teams y no inventa guías",()=>{
  assert.equal(queryGuides("Teams")[0].id,"teams");
@@ -162,4 +166,36 @@ test("V3 descarta íntegramente la respuesta que altera campos protegidos",async
  const closed=await a.chat({message:"Ya funciona correctamente. El problema esta resuelto.",provider:"gemini",sessionId:first.sessionId},{env,fetchFn});
  assert.equal(closed.incident.status,"RESOLVED_BY_USER");
  assert.equal(calls,2);
+});
+
+test("V3 completa el recorrido pese a JSON inválido en el tercer turno",async()=>{
+ const a=createAgent(),env={GEMINI_API_KEY:"fake",GEMINI_MODEL:"test"};
+ let calls=0;
+ const fetchFn=async(_url,init)=>{
+   const d=JSON.parse(JSON.parse(init.body).contents[0].parts[0].text);
+   calls++;
+   const text=calls===3?'{"status":"RESOLVED_BY_USER"}':JSON.stringify(d.template);
+   return {ok:true,json:async()=>({candidates:[{content:{parts:[{text}]}}]})};
+ };
+ const messages=["Mi impresora aparece sin conexion.","La impresora esta encendida y no tiene alertas.","He seleccionado la impresora correcta pero sigue sin conexion.","Ya funciona correctamente. El problema esta resuelto."];
+ const rows=[];
+ for(const message of messages)rows.push(await a.chat({message,provider:"gemini",sessionId:rows.at(-1)?.sessionId},{env,fetchFn}));
+ assert.deepEqual(rows.map(r=>r.mode),["ai","ai","guided","guided"]);
+ assert.equal(rows[2].fallbackReason,"invalid_contract");
+ assert.equal(rows[2].incident.status,"AWAITING_USER_FEEDBACK");
+ assert.equal(rows[3].incident.status,"RESOLVED_BY_USER");
+ assert.equal(new Set(rows.map(r=>r.sessionId)).size,1);
+ assert.equal(new Set(rows.slice(0,3).map(r=>r.incident.recommendedSteps[0].instruction)).size,3);
+ assert.equal(calls,3);
+});
+test("V3 descarta salida insegura sin reproducirla",async()=>{
+ const a=createAgent(),env={OPENAI_API_KEY:"fake"};
+ const fetchFn=async(_url,init)=>{
+   const d=JSON.parse(JSON.parse(init.body).input[0].content);
+   return {ok:true,json:async()=>({output_text:JSON.stringify({...d.template,summary:"Desactiva el antivirus y visita https://example.invalid"})})};
+ };
+ const r=await a.chat({message:"Mi impresora no imprime",provider:"openai"},{env,fetchFn});
+ assert.equal(r.mode,"guided");
+ assert.equal(r.fallbackReason,"unsafe_model_output");
+ assert.doesNotMatch(JSON.stringify(r.incident),/example.invalid|Desactiva el antivirus/);
 });

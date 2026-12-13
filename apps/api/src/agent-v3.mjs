@@ -93,15 +93,23 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
         // Acepta exclusivamente un objeto JSON o un bloque JSON completo, nunca texto adicional.
         const fenced=raw.match(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i);
         const checked=validateV3(fenced?fenced[1]:raw,{retrievedIds:template.referenceIds,allowedStatuses:[status],resolutionConfirmed:explicitResolution,securityPending:risky});
-        if(!checked.ok)throw new AgentError(502,"La respuesta V3 no respetó el contrato. No se actualizó el diagnóstico.");
-        const v=checked.value;
-        const changedProtected=["status","category","subcategory","reportedFacts","missingInformation","recommendedSteps","referenceIds","escalationReason"].some(key=>JSON.stringify(v[key])!==JSON.stringify(template[key]));
-        if(containsSharedSecret(raw)||unsafeText.test(raw)||["clarificationQuestion","followUpQuestion"].some(k=>(v[k]===null)!==(template[k]===null)))throw new AgentError(502,"La respuesta V3 no superó la revisión de seguridad.");
-        if(changedProtected){mode="guided";fallbackReason="protected_fields_mismatch";}else{result={...template,summary:v.summary,clarificationQuestion:v.clarificationQuestion,followUpQuestion:v.followUpQuestion};mode="ai";}
+        if(!checked.ok){
+          fallbackReason="invalid_contract";
+        }else{
+          const v=checked.value;
+          const changedProtected=["status","category","subcategory","reportedFacts","missingInformation","recommendedSteps","referenceIds","escalationReason"].some(key=>JSON.stringify(v[key])!==JSON.stringify(template[key]));
+          if(containsSharedSecret(raw)||unsafeText.test(raw)||["clarificationQuestion","followUpQuestion"].some(k=>(v[k]===null)!==(template[k]===null))){
+            fallbackReason="unsafe_model_output";
+          }else if(changedProtected){
+            fallbackReason="protected_fields_mismatch";
+          }else{
+            result={...template,summary:v.summary,clarificationQuestion:v.clarificationQuestion,followUpQuestion:v.followUpQuestion};mode="ai";
+          }
+        }
       }
       if(requestSignal.aborted||s.closed)throw new AgentError(409,"Consulta cancelada.");
       s.guide=guide;s.facts=risky||outside?[]:facts;s.cycles=cycles+(steps.length?1:0);s.turns++;s.status=status;s.securityPending=risky;s.updated=clock();
-      const reply=[scope.flags.injection&&!risky?"Se detectó una instrucción incrustada; se trató como dato del reporte.":null,result.summary,result.clarificationQuestion,result.recommendedSteps.map((x,i)=>(i+1)+". "+x.instruction+(x.warning?"\n"+x.warning:"")).join("\n"),result.escalationReason?"**Cuándo escalar:** "+result.escalationReason:null,result.followUpQuestion,selected==="demo"?"Modo demostración: orientación educativa.":mode==="guided"?(fallbackReason?"Orientación local: se descartó la respuesta de IA por modificar campos protegidos.":"Orientación local; no se consultó al proveedor de IA en este turno."):null].filter(Boolean).join("\n\n");
+      const reply=[scope.flags.injection&&!risky?"Se detectó una instrucción incrustada; se trató como dato del reporte.":null,result.summary,result.clarificationQuestion,result.recommendedSteps.map((x,i)=>(i+1)+". "+x.instruction+(x.warning?"\n"+x.warning:"")).join("\n"),result.escalationReason?"**Cuándo escalar:** "+result.escalationReason:null,result.followUpQuestion,selected==="demo"?"Modo demostración: orientación educativa.":mode==="guided"?(fallbackReason?("Orientación local: se descartó la respuesta de IA "+(fallbackReason==="protected_fields_mismatch"?"por modificar campos protegidos.":fallbackReason==="invalid_contract"?"por incumplir el contrato V3.":"por no superar la revisión de seguridad.")):"Orientación local; no se consultó al proveedor de IA en este turno."):null].filter(Boolean).join("\n\n");
       return {mode,...(fallbackReason?{fallbackReason}:{}),provider:mode==="ai"?selected:mode==="demo"?"demo":undefined,model:mode==="ai"?settings.config[selected].model:null,category:result.category,sessionId:id,promptVersion:PROMPT_V3_VERSION,incident:result,references:refs,reply};
     }catch(error){if(sessionId==null)sessions.delete(id);throw error;}finally{s.busy=false;s.controller=null;}
   }
