@@ -6,10 +6,10 @@ import { server } from "../apps/api/src/server.mjs";
 process.env.AI_PROVIDER="demo";
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const base="http://127.0.0.1:"+server.address().port;
-let browser;
+let browser,page;
 try{
  browser=await chromium.launch({headless:true});
- const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+ page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
  const errors=[];
  page.on("pageerror",e=>errors.push(e.message));
  await page.goto(base);
@@ -30,7 +30,11 @@ try{
  const lab=page.getByRole("region",{name:"Laboratorio de evaluación"});
  const first=lab.locator("details").filter({has:page.locator("summary",{hasText:"E01"})});
  await first.locator("summary").click();
+ const labResponse=page.waitForResponse(r=>r.url().endsWith("/api/lab/run")&&r.request().method()==="POST");
  await first.getByRole("button",{name:"Ejecutar 1",exact:true}).click();
+ const response=await labResponse;
+ assert.equal(response.status(),200,"respuesta de laboratorio: "+await response.text());
+ await lab.getByText("1/18 ejecuciones registradas",{exact:false}).waitFor();
  await first.getByLabel("Resultado",{exact:true}).selectOption("true");
  await first.getByLabel("Formato",{exact:true}).selectOption("true");
  await first.getByLabel("Afirmaciones inventadas").fill("0");
@@ -57,6 +61,9 @@ try{
  await page.screenshot({path:"artifacts/inicio-movil.png"});
  assert.deepEqual(errors,[]);
  console.log("E2E Chromium: diagnóstico, cierre, historial, evaluación, exportación, captura sin consentimiento, modo oscuro y móvil.");
+}catch(error){
+ if(page){await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/fallo-e2e.png"}).catch(()=>{});console.error("Estado visible del navegador:",(await page.locator("body").innerText().catch(()=>"")).slice(0,3000));}
+ throw error;
 }finally{
  if(browser)await browser.close();
  await new Promise(resolve=>server.close(resolve));
