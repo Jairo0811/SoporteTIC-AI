@@ -60,7 +60,7 @@ export function contradictionAnswer(product) {
 }
 
 export async function handleChat(payload, options = {}) {
-  const { fetchFn = fetch, env = process.env } = options;
+  const { fetchFn = fetch, env = process.env, signal } = options;
   // Compatibilidad con las pruebas y configuración anterior de OpenAI.
   const effectiveEnv = Object.hasOwn(options, "apiKey") ? { ...env, AI_PROVIDER: options.apiKey ? "openai" : "demo", OPENAI_API_KEY: options.apiKey, OPENAI_MODEL: options.model || env.OPENAI_MODEL } : env;
   const { message, history, provider } = validate(payload);
@@ -97,7 +97,7 @@ export async function handleChat(payload, options = {}) {
   if (!settings.config[selected].ready) throw new RequestError(503, "Proveedor no configurado. Revisa el archivo .env del servidor.");
   try {
     const reply = await generateReply({ provider: selected, config: settings.config[selected], instructions,
-      turns: [...history.map(({ role, content }) => ({ role, content })), { role: "user", content: message }], fetchFn });
+      turns: [...history.map(({ role, content }) => ({ role, content })), { role: "user", content: message }], fetchFn, requestSignal:signal });
     return { mode: "ai", provider: selected, flags, references: refs, model: settings.config[selected].model, category: category?.id || null, reply };
   } catch (error) {
     if (error instanceof ProviderError) throw new RequestError(error.status, error.message);

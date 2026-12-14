@@ -6,6 +6,8 @@ import {
   Send, ShieldCheck, Sparkles, Wifi, X
 } from "lucide-react";
 
+import { EvaluationLab, CaptureTool, LocalHistory, type HistoryItem } from "./Tools";
+
 type Role = "user" | "assistant";
 type Mode = "demo" | "ai" | "protected" | "guided" | "out_of_scope";
 type Incident = {status:string;category:string|null;summary:string;reportedFacts:string[];missingInformation:string[];recommendedSteps:{instruction:string;expectedObservation:string;warning:string|null}[];escalationReason:string|null;followUpQuestion:string|null};
@@ -51,6 +53,10 @@ export default function App() {
   const [incident,setIncident]=useState<Incident|null>(null);
   const [dark,setDark]=useState(false);
   const [library,setLibrary]=useState(false);
+  const [tool,setTool]=useState<"lab"|"capture"|"history"|null>(null);
+  const [historyItems,setHistoryItems]=useState<HistoryItem[]>([]);
+  const historyNext=useRef(0);
+  const savedSession=useRef<string|null>(null);
   const [guides,setGuides]=useState<Guide[]>([]);
   const [search,setSearch]=useState("");
   const [libraryError,setLibraryError]=useState("");
@@ -74,7 +80,7 @@ export default function App() {
     pendingRequest.current = null;
     const previous=agentSession.current;agentSession.current=null;
     if(previous)void fetch("/api/agent/reset",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:previous})}).catch(()=>{});
-    setIncident(null);setCopied("");setLibrary(false);
+    setIncident(null);setCopied("");setLibrary(false);setTool(null);savedSession.current=null;
     setEntries([welcome]);
     setDraft("");
     setBusy(false);
@@ -127,6 +133,7 @@ export default function App() {
       }
       if(data.sessionId)agentSession.current=data.sessionId;
       setIncident(data.incident??null);
+      if(data.sessionId&&data.incident&&["RESOLVED_BY_USER","ESCALATION_REQUIRED","SECURITY_ALERT"].includes(data.incident.status)&&savedSession.current!==data.sessionId){savedSession.current=data.sessionId;const item={id:++historyNext.current,category:data.incident.category??"Sin categoría",status:STATUS[data.incident.status]??data.incident.status,date:new Date().toISOString()};setHistoryItems(old=>[item,...old].slice(0,30));}
       setEntries((prev) => [
         ...prev.map((entry) => entry.id === requestId && data.mode === "protected"
           ? { ...entry, content: "[Consulta omitida por seguridad]", omitFromHistory: true }
@@ -159,7 +166,7 @@ export default function App() {
     }
   }
   function chooseTopic(prompt: string) {
-    setDraft(prompt); setMobileMenu(false); document.getElementById("composer")?.focus();
+    setTool(null);setLibrary(false);setDraft(prompt); setMobileMenu(false); document.getElementById("composer")?.focus();
   }
   return <div className={"shell"+(dark?" theme-dark":"")}>
     {mobileMenu && <button className="screen-overlay" type="button" aria-label="Cerrar menú" onClick={() => setMobileMenu(false)} />}
@@ -184,7 +191,8 @@ export default function App() {
         <p>{provider === "copilot" ? "Solo cuenta de laboratorio autorizada." : "Cambiar el proveedor inicia un chat nuevo."}</p>
       </div>
       <div className="provider-control"><label htmlFor="prompt-version">VERSIÓN DEL AGENTE</label><select id="prompt-version" value={effectivePrompt} disabled={busy||provider==="copilot"} onChange={e=>{newConversation();setPromptVersion(e.target.value);}}><option value="3.0.0">V3 · Diagnóstico guiado</option><option value="2.1.0">V2.1 · Referencia histórica</option></select><p>V3 utiliza una sesión temporal en el servidor. Cambiar versión reinicia la consulta.</p></div>
-      <div className="workspace-actions"><button type="button" onClick={()=>{setLibrary(!library);setMobileMenu(false);}}>{library?"Volver al diagnóstico":"Biblioteca de conocimiento"}</button><button type="button" onClick={()=>setDark(!dark)} aria-pressed={dark}>{dark?"Modo claro":"Modo oscuro"}</button></div>
+      <div className="workspace-actions"><button type="button" onClick={()=>{setTool(null);setLibrary(!library);setMobileMenu(false);}}>{library?"Volver al diagnóstico":"Biblioteca de conocimiento"}</button><button type="button" onClick={()=>setDark(!dark)} aria-pressed={dark}>{dark?"Modo claro":"Modo oscuro"}</button></div>
+      <div className="workspace-actions">{([["lab","Evaluación de IA"],["capture","Analizar captura"],["history","Historial temporal"]] as const).map(([id,label])=><button key={id} type="button" disabled={busy} aria-pressed={tool===id} onClick={()=>{setLibrary(false);setTool(tool===id?null:id);setMobileMenu(false);}}>{label}</button>)}</div>
       <div className="sidebar-label categories-title">CATEGORÍAS DE SOPORTE</div>
       <nav aria-label="Categorías de incidencias" className="sidebar-topics">
         {quickTopics.map((topic) => {
@@ -211,7 +219,7 @@ export default function App() {
           {serverMode === "ai" ? (activeProvider?.label || "IA") + " · Verificada" : serverMode === "configured" ? "IA configurada (sin probar)" : serverMode === "demo" ? "Modo demostración" : serverMode === "unconfigured" ? "Sin configurar" : "API sin conexión"}
         </div>
       </header>
-      {library ? <section className="knowledge-view" aria-label="Biblioteca de conocimiento"><h2>Biblioteca de conocimiento</h2><p>Guías educativas del prototipo. No constituyen procedimientos institucionales aprobados.</p><label htmlFor="guide-search">Buscar guía</label><input id="guide-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Ej. Teams"/>{libraryError&&<p role="alert">{libraryError}</p>}{guides.map(g=><details key={g.id}><summary>{g.title}</summary><ol>{g.steps.map(s=><li key={s}>{s}</li>)}</ol><p>{g.escalation}</p>{g.references.map(r=><p key={r.id}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a></p>)}</details>)}</section> : <>
+      {tool==="lab"?<EvaluationLab providers={providers}/>:tool==="capture"?<CaptureTool enabled={Boolean(providers.find(p=>p.id==="gemini")?.configured)} onUse={text=>{newConversation();setDraft(text);}}/>:tool==="history"?<LocalHistory items={historyItems} onClear={()=>setHistoryItems([])}/>:library ? <section className="knowledge-view" aria-label="Biblioteca de conocimiento"><h2>Biblioteca de conocimiento</h2><p>Guías educativas del prototipo. No constituyen procedimientos institucionales aprobados.</p><label htmlFor="guide-search">Buscar guía</label><input id="guide-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Ej. Teams"/>{libraryError&&<p role="alert">{libraryError}</p>}{guides.map(g=><details key={g.id}><summary>{g.title}</summary><ol>{g.steps.map(s=><li key={s}>{s}</li>)}</ol><p>{g.escalation}</p>{g.references.map(r=><p key={r.id}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a></p>)}</details>)}</section> : <>
       <div className="diagnostic-layout"><div className="conversation" role="log" aria-label="Conversación de soporte" aria-live="polite">
         {entries.length === 1 && <>
           <section className="hero" aria-labelledby="hero-title">

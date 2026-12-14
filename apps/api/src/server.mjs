@@ -7,6 +7,8 @@ import { ARTICLES } from "./knowledge.mjs";
 import { agent, AgentError } from "./agent-v3.mjs";
 import { queryGuides } from "./agent-knowledge.mjs";
 import { publicProviders } from "./providers.mjs";
+import { labCases, runLabCase } from "./lab.mjs";
+import { analyzeCapture } from "./vision.mjs";
 
 const dirnameHere = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(dirnameHere, "../../web/dist");
@@ -25,11 +27,11 @@ function json(res, status, value) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(value));
 }
-async function bodyJson(req) {
+async function bodyJson(req,limit=65000) {
   let body = "";
   for await (const chunk of req) {
     body += chunk.toString("utf8");
-    if (body.length > 65000) throw new RequestError(413, "Solicitud demasiado extensa.");
+    if (body.length > limit) throw new RequestError(413, "Solicitud demasiado extensa.");
   }
   try { return JSON.parse(body); } catch {
     throw new RequestError(400, "Se esperaba JSON válido.");
@@ -95,6 +97,15 @@ export const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", "http://localhost");
     if (url.pathname.startsWith("/api/")) guardApi(req);
+    if (req.method === "GET" && url.pathname === "/api/lab/cases") return json(res,200,{cases:labCases()});
+    if (req.method === "POST" && ["/api/lab/run","/api/capture"].includes(url.pathname)) {
+      if(!rateLimit(req))return json(res,429,{error:"Demasiadas solicitudes. Reintenta en un minuto."});
+      const controller=new AbortController();
+      res.once("close",()=>{if(!res.writableEnded)controller.abort();});
+      const result=url.pathname==="/api/capture"?await analyzeCapture(await bodyJson(req,710000),{signal:controller.signal}):await runLabCase(await bodyJson(req),{signal:controller.signal});
+      if(!res.destroyed)return json(res,200,result);
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/api/health") {
       const info = publicProviders();
       const active = info.providers.find(p => p.id === info.defaultProvider);
