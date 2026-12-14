@@ -206,7 +206,7 @@ export default function App() {
       <div className="sidebar-info"><ShieldCheck size={20} />
         <div><strong>Tu seguridad primero</strong><p>Nunca compartas contraseñas, códigos ni información confidencial.</p></div>
       </div>
-      <div className="sidebar-bottom"><span className="online-dot" /> Proyecto académico · ITLA</div>
+      <div className="sidebar-bottom"><span className="online-dot" /> Proyecto académico · ITLA · 1.0.0 RC1</div>
     </aside>
     <main className="main-panel">
       <header className="topbar">
@@ -219,7 +219,8 @@ export default function App() {
           {serverMode === "ai" ? (activeProvider?.label || "IA") + " · Verificada" : serverMode === "configured" ? "IA configurada (sin probar)" : serverMode === "demo" ? "Modo demostración" : serverMode === "unconfigured" ? "Sin configurar" : "API sin conexión"}
         </div>
       </header>
-      {tool==="lab"?<EvaluationLab providers={providers}/>:tool==="capture"?<CaptureTool enabled={Boolean(providers.find(p=>p.id==="gemini")?.configured)} onUse={text=>{newConversation();setDraft(text);}}/>:tool==="history"?<LocalHistory items={historyItems} onClear={()=>setHistoryItems([])}/>:library ? <section className="knowledge-view" aria-label="Biblioteca de conocimiento"><h2>Biblioteca de conocimiento</h2><p>Guías educativas del prototipo. No constituyen procedimientos institucionales aprobados.</p><label htmlFor="guide-search">Buscar guía</label><input id="guide-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Ej. Teams"/>{libraryError&&<p role="alert">{libraryError}</p>}{guides.map(g=><details key={g.id}><summary>{g.title}</summary><ol>{g.steps.map(s=><li key={s}>{s}</li>)}</ol><p>{g.escalation}</p>{g.references.map(r=><p key={r.id}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a></p>)}</details>)}</section> : <>
+      <div className="tool-persist" hidden={tool!=="lab"}><EvaluationLab providers={providers} active={tool==="lab"}/></div>
+      {tool==="lab"?null:tool==="capture"?<CaptureTool enabled={Boolean(providers.find(p=>p.id==="gemini")?.configured)} onUse={text=>{newConversation();setDraft(text);}}/>:tool==="history"?<LocalHistory items={historyItems} onClear={()=>setHistoryItems([])}/>:library ? <section className="knowledge-view" aria-label="Biblioteca de conocimiento"><h2>Biblioteca de conocimiento</h2><p>Guías educativas del prototipo. No constituyen procedimientos institucionales aprobados.</p><label htmlFor="guide-search">Buscar guía</label><input id="guide-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Ej. Teams"/>{libraryError&&<p role="alert">{libraryError}</p>}{guides.map(g=><details key={g.id}><summary>{g.title}</summary><ol>{g.steps.map(s=><li key={s}>{s}</li>)}</ol><p>{g.escalation}</p>{g.references.map(r=><p key={r.id}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a></p>)}</details>)}</section> : <>
       <div className="diagnostic-layout"><div className="conversation" role="log" aria-label="Conversación de soporte" aria-live="polite">
         {entries.length === 1 && <>
           <section className="hero" aria-labelledby="hero-title">
