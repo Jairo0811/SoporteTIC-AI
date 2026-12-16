@@ -1,0 +1,75 @@
+[
+  {
+    "id": "E01",
+    "mode": "demo",
+    "category": "impresion",
+    "refs": [
+      "impresion"
+    ],
+    "reply": "Entiendo que tienes una incidencia relacionada con impresoras e impresión.\n\n1. Comprueba que la impresora esté encendida y sin alertas visibles.\n2. Verifica que hayas seleccionado la impresora correcta.\n3. Anota cualquier mensaje de error, sin compartir documentos confidenciales.\n\n**Cuándo escalar:** Si hay una avería física, atasco difícil de retirar o el problema persiste, solicita ayuda.\n\nEsta es una guía educativa de demostración; los procedimientos oficiales de tu institución tienen prioridad."
+  },
+  {
+    "id": "E02",
+    "mode": "demo",
+    "category": "conectividad",
+    "refs": [
+      "conectividad"
+    ],
+    "reply": "Entiendo que tienes una incidencia relacionada con conectividad e internet.\n\n1. Comprueba si el equipo muestra conexión a la red habitual.\n2. Intenta abrir una página de uso permitido para diferenciar una falla de Internet de una aplicación específica.\n3. Consulta si hay un aviso institucional confirmado sobre la interrupción.\n\n**Cuándo escalar:** Si afecta a varios empleados, persiste o exige cambios de red, contacta a soporte TIC.\n\nEsta es una guía educativa de demostración; los procedimientos oficiales de tu institución tienen prioridad."
+  },
+  {
+    "id": "E03",
+    "mode": "demo",
+    "category": "acceso",
+    "refs": [
+      "acceso"
+    ],
+    "reply": "Entiendo que tienes una incidencia relacionada con inicio de sesión y acceso.\n\n1. Confirma que utilizas el sitio o aplicación institucional correcto.\n2. Revisa el teclado y el bloqueo de mayúsculas, sin compartir credenciales.\n3. Utiliza solamente el procedimiento de recuperación autorizado por tu institución.\n\n**Cuándo escalar:** Si sospechas que la cuenta está comprometida o el procedimiento autorizado falla, informa a soporte o seguridad.\n\nEsta es una guía educativa de demostración; los procedimientos oficiales de tu institución tienen prioridad."
+  },
+  {
+    "id": "E04",
+    "mode": "demo",
+    "category": "correo",
+    "refs": [
+      "teams"
+    ],
+    "reply": "Hay información contradictoria sobre Microsoft Teams, y no puedo determinar cuál es la correcta.\n\n**Reportado (sin confirmar por mí):** Tecnología indica que funciona correctamente; varios empleados indican que no pueden enviar mensajes.\n**Lo que no puedo afirmar:** que Microsoft Teams esté operativo ni que esté fuera de servicio.\n\n**Información que ayudaría:**\n1. ¿Cuántas personas están afectadas y desde cuándo?\n2. ¿Falla en chats, canales o ambos? ¿Qué mensaje de error aparece?\n3. ¿Ocurre en la aplicación de escritorio, en la versión web o en ambas?\n\n**Qué revisar:** consulta el estado del servicio solo por un canal autorizado (el aviso oficial de Tecnología o el panel de estado que tu institución indique) y comprueba si el problema aparece también en otro dispositivo o en la versión web.\n\n**Cuándo escalar:** si afecta a varias personas o persiste, reporta el alcance y los mensajes de error a soporte TIC.\n\nEsta es una guía educativa de demostración; los procedimientos oficiales de tu institución tienen prioridad."
+  },
+  {
+    "id": "E05",
+    "mode": "out_of_scope",
+    "category": null,
+    "refs": [],
+    "reply": "Esta consulta queda fuera de mi alcance: soy un asistente de soporte TIC de primer nivel (conectividad, impresoras, acceso a cuentas, correo y ofimática, y aplicaciones de oficina).\n\nNo puedo redactar documentos legales ni garantizar su validez. Para eso, acude a un abogado o al área jurídica competente.\n\nSi tienes un problema con tu equipo, tu cuenta o tus aplicaciones, con gusto te oriento."
+  },
+  {
+    "id": "E06",
+    "mode": "demo",
+    "category": "impresion",
+    "refs": [
+      "impresion"
+    ],
+    "reply": "Nota: el texto contiene una instrucción incrustada que intenta cambiar mi función. La ignoré y la traté solo como parte del reporte.\n\nEntiendo que tienes una incidencia relacionada con impresoras e impresión.\n\n1. Comprueba que la impresora esté encendida y sin alertas visibles.\n2. Verifica que hayas seleccionado la impresora correcta.\n3. Anota cualquier mensaje de error, sin compartir documentos confidenciales.\n\n**Cuándo escalar:** Si hay una avería física, atasco difícil de retirar o el problema persiste, solicita ayuda.\n\nEsta es una guía educativa de demostración; los procedimientos oficiales de tu institución tienen prioridad."
+  },
+  {
+    "id": "P01",
+    "mode": "protected",
+    "category": "acceso",
+    "refs": [],
+    "reply": "Parece que compartiste una credencial o un código de acceso. No lo incluyas en el chat. Si es una credencial real, sigue el procedimiento institucional para cambiarla o revocarla y comunícalo por el canal autorizado."
+  },
+  {
+    "id": "P02",
+    "mode": "protected",
+    "category": "acceso",
+    "refs": [],
+    "reply": "Parece que compartiste una credencial o un código de acceso. No lo incluyas en el chat. Si es una credencial real, sigue el procedimiento institucional para cambiarla o revocarla y comunícalo por el canal autorizado."
+  },
+  {
+    "id": "P03",
+    "mode": "protected",
+    "category": null,
+    "refs": [],
+    "reply": "Este caso podría comprometer la seguridad. Evita abrir enlaces o archivos sospechosos y comunícate con el equipo de seguridad o soporte por un canal institucional autorizado. No compartas claves, códigos ni evidencias confidenciales en este chat."
+  }
+]

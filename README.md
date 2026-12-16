@@ -1,109 +1,50 @@
-# SoporteTIC AI
+# SoporteTIC AI — Intelligent Agent Edition
 
-**Asistente de orientación para incidencias tecnológicas de primer nivel**  
-Proyecto académico — Taller de Ingeniería en Prompts, ITLA  
-Autor: Francis Jairo Matías Rosario
+**1.0.0-rc.1 · candidato a lanzamiento académico**  
+Instituto Tecnológico de Las Américas (ITLA), Taller de Ingeniería en Prompts.  
+Autor: Francis Jairo Matías Rosario.
 
-> Estado: MVP académico v0.4 (Hito 2, referencias técnicas y prompt V2.1). No reemplaza al departamento TIC, no verifica estados institucionales en tiempo real y no abre tickets ni realiza acciones sobre equipos.
+Agente educativo de soporte TIC de primer nivel: diagnóstico progresivo, estado de incidencia controlado por servidor, memoria temporal, recuperación de 30 guías específicas y cinco generales, referencias complementarias y escalamiento. No opera equipos, no registra tickets institucionales ni verifica en tiempo real la disponibilidad de servicios.
 
-## Funciones del MVP
+## Ejecutar
 
-- Chat web adaptable a computadoras y móviles.
-- Guías iniciales para conectividad, impresoras, inicio de sesión, correo/ofimática y aplicaciones.
-- Respuestas guiadas deterministas en modo demostración, incluso sin clave de API.
-- Botón «Nueva consulta» funcional, presentación de títulos en negrita y restauración del borrador si ocurre un error.
-- Integraciones opcionales con OpenAI, Gemini, Claude y Microsoft 365 Copilot (beta); selector de proveedores configurados.
-- Prompt de sistema V2 con restricciones, preguntas aclaratorias, incertidumbre y escalamiento.
-- Validación de entrada, límites de longitud y peticiones y detección básica de secretos e incidentes de seguridad.
-- Pruebas unitarias de API y validación automática en GitHub Actions.
+Node 22.16+ y npm. En PowerShell 5.1 desde la raíz:
 
-## Tecnologías
+```powershell
+npm ci
+npm test
+npm run build
+npm run dev
+```
 
-React 19, TypeScript y Vite 7 (frontend); servidor HTTP con Node.js (backend); APIs oficiales de OpenAI, Gemini, Anthropic y Microsoft Graph Copilot (experimental). Sin base de datos en la primera versión.
+Navegador: http://127.0.0.1:5173. API: 127.0.0.1:8787. Para servir la compilación con un solo proceso: detener dev, ejecutar `npm start` y abrir http://127.0.0.1:8787.
 
-## Requisitos
+Si se dispone de una clave, configurar una copia privada de .env.example como .env sin sobrescribir una configuración existente. No se requieren claves para demo. No publicar .env. Los proveedores configurados pueden generar cargos. La etiqueta verificada exige respuesta real; una orientación local no se atribuye al modelo.
 
-- Node.js 22.16 o superior (recomendado Node.js 24).
-- npm.
-- Clave de API únicamente si se desea probar generación con modelo de IA. El modo demo no la necesita.
+## Funciones
 
-## Ejecutar localmente
+- Selector V2.1 (referencia histórica) y V3 con RISEN.
+- V3 mantiene el estado en el servidor, valida la respuesta lingüística del modelo y conserva los pasos autorizados por la guía. Si el contrato o la revisión de seguridad falla, muestra respaldo local identificado; no cambia de proveedor.
+- Biblioteca de 35 guías educativas, no procedimientos institucionales aprobados.
+- Gemini, OpenAI, Anthropic opcionales; Copilot experimental y limitado a V2.1.
+- Laboratorio visual: nueve casos fijos, dos repeticiones por configuración, revisión humana, métricas y exportación JSON. Modo demo por defecto. Los casos con secretos ficticios P01/P02 nunca salen al proveedor.
+- Capturas experimentales con Gemini: PNG/JPEG, revisión y consentimiento antes de envío, reducción local de tamaño; descripción de síntomas revisable antes de crear un borrador de consulta.
+- Historial temporal de estados y categorías, sin guardar contenido de chats. Borrado y límite de 30 entradas.
+- Modo claro/oscuro, panel de incidencia, copia de resumen y navegación móvil.
 
-    git clone https://github.com/Jairo0811/SoporteTIC-AI.git
-    cd SoporteTIC-AI
-    npm install
-    npm run dev
+## Validación
 
-Abre http://localhost:5173. El frontend utiliza un proxy a la API en http://localhost:8787. El servidor escucha únicamente en 127.0.0.1 por defecto.
-
-En Windows PowerShell puedes usar los mismos comandos. Para habilitar la IA real, ejecuta `Copy-Item .env.example .env` y configura `OPENAI_API_KEY` en el archivo `.env`. No publiques nunca ese archivo. Reinicia el servidor tras modificarlo. Se mostrará «IA configurada (sin probar)» hasta recibir una respuesta real del modelo. Esta función requiere una clave válida y puede generar cargos por uso.
-
-## Proveedores de IA
-
-Consulta [la guía de configuración multiproveedor](docs/proveedores.md). Las claves solo permanecen en el backend. Cambiar de proveedor reinicia la conversación y nunca se cambia automáticamente a otro proveedor ante un error. Copilot se limita a un laboratorio aislado por los permisos de su API beta.
-
-## Compilar y ejecutar como servicio único
-
-    npm run build
-    npm start
-
-Abre http://localhost:8787. El servidor publica la interfaz compilada y la API en el mismo origen. Consulta /api/health para verificar el modo de funcionamiento.
-
-## Pruebas
-
-    npm test
-    npm run build
-
-La integración externa se prueba mediante una respuesta simulada para validar el formato de la petición, no mediante una llamada real al proveedor.
-
-## Demostración frente a IA
-
-| Característica | Demostración | Modelo configurado |
-|---|---|---|
-| Clave requerida | No | Sí |
-| Tipo de respuesta | Guías predefinidas | Texto generado |
-| Consumo de API | Ninguno | Según el proveedor |
-| Diagnóstico directo del equipo | No | No |
-| Creación de tickets | No | No |
-
-Cada respuesta de demostración está identificada. El estado «IA configurada» no garantiza que la API funcione. Solo se mostrará «IA verificada» después de recibir una respuesta de texto del proveedor. Si el proveedor falla, la aplicación muestra un error y no simula una respuesta generada.
-
-## Estructura
-
-    apps/
-      api/
-        src/         Servidor HTTP, prompt, guías y lógica
-        test/        Pruebas de seguridad y validación
-      web/
-        src/         Interfaz React
-    docs/
-      hito-1.md      Propuesta del taller
-    .github/workflows/ci.yml
-    .env.example
-
-## Seguridad, privacidad y limitaciones
-
-No introduzcas contraseñas, tokens, códigos de autenticación, datos personales de terceros o documentos confidenciales. La detección de secretos es básica y no garantiza identificar todos los casos. El navegador intenta detener consultas que parecen contener credenciales antes de enviarlas; si el servidor detecta un secreto no identificado previamente, sustituye el texto por un marcador en la conversación y lo excluye del historial futuro. Si se habilita el proveedor, el contenido no bloqueado se transmitirá al proveedor de IA, por lo que el MVP solo debe usarse con información ficticia o no sensible.
-
-El historial solo se mantiene en el navegador durante la sesión y se remite al servidor para cada consulta. No se guardan conversaciones en una base de datos de esta aplicación.
-
-Sin autenticación, auditoría y aprobación de procedimientos institucionales, este prototipo no debe utilizarse como servicio oficial de soporte. Las guías requieren revisión humana.
+`npm test` ejecuta pruebas de API, seguridad, transporte simulado, catálogo, evaluación y proxy. Las pruebas no requieren claves externas. `npm run build` comprueba TypeScript y compila. GitHub Actions valida Node 22/24 y ejecuta un recorrido Chromium en modo demo. Para reproducir E2E de forma opcional: `npm install --no-save --package-lock=false --ignore-scripts playwright@1.66.0`, `npx playwright install chromium`, `npm run build`, `node evaluation/browser-smoke.mjs`. El navegador de pruebas se instala fuera de las dependencias normales del producto.
 
 ## Documentación
 
-- [Hito 1 — Planteamiento del proyecto](docs/hito-1.md).
-- [Prompt V2 — Evaluación académica y casos propuestos](docs/prompt-evaluacion-v2.md).
-- [Responses API de OpenAI](https://platform.openai.com/docs/api-reference/responses).
-- [Microsoft Support](https://support.microsoft.com/es-es).
-- [Microsoft Learn — Troubleshooting](https://learn.microsoft.com/es-es/troubleshoot/).
-- [NIST Publications](https://csrc.nist.gov/publications).
+- [Arquitectura, seguridad, evaluación y lanzamiento](docs/CIERRE-V1.0.0.md)
+- [Gobernanza y privacidad](docs/GOVERNANCE.md)
+- [Auditoría](docs/AUDITORIA-V1.0.0.md)
+- [Revisión complementaria](docs/REVISION-SEGURIDAD-CHATGPT.md)
+- [Proveedores](docs/proveedores.md)
+- [Hito 2](docs/hito-2.md)
 
-## Próximos pasos propuestos
+## Alcance
 
-Revisar las fuentes, comparar variantes del prompt con una rúbrica, probar solicitudes ambiguas y adversariales e incorporar referencias autorizadas. Todo avance posterior queda sujeto a los requisitos del docente.
-
-**Licencia:** pendiente de decisión. No se concede licencia de uso o redistribución de terceros sin archivo LICENSE.
-
-## Hito 2
-
-[Plan de prueba y evidencia](docs/hito-2.md). Las referencias públicas por categoría son recursos complementarios, no citas comprobadas de cada afirmación generada. La evaluación real del modelo y las capturas siguen pendientes hasta su ejecución.
+El prototipo es local y educativo, sin autenticación multiusuario, sin base de datos, sin integración institucional ni garantía de seguridad absoluta. No publicar en Internet sin controles adicionales. No usar datos reales. El análisis de capturas puede equivocarse y los proveedores externos tienen sus propias políticas. La versión estable requiere verificar CI, interfaz y pruebas reales autorizadas. La comparación V2.1/V3 mide arquitecturas diferentes, no el efecto aislado de un prompt.

@@ -1,3 +1,4 @@
+import { analyzeSecrets } from "./secrets.mjs";
 // Base de guías de demostración. NO constituye conocimiento institucional aprobado.
 export const ARTICLES = [
   {
@@ -83,12 +84,10 @@ export function isSecurityIncident(message) {
   return /\b(?:phishing|malware|ransomware|virus|suplantacion|cuenta comprometida|cuenta hackeada|robo de cuenta|enlace sospechoso|correo sospechoso|mensaje sospechoso|fuga de datos|filtracion de datos)\b/.test(value);
 }
 
-// Heurística conservadora: detecta algunos secretos explícitos, NO todas las variantes.
-// Para datos reales, no se debe utilizar este prototipo sin controles especializados.
+// Detección compartida con el frontend (secrets.mjs). Distingue DESCRIBIR un problema de autenticación
+// («mi contraseña es incorrecta») de DIVULGAR un secreto. Sigue siendo heurística: no detecta todas las variantes.
 export function containsSharedSecret(message) {
-  const raw = String(message).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return /(?:^|[\s,;])(?:mi\s+)?(?:contrasena|password|clave(?:\s+de\s+acceso)?|token|api[\s_-]*key|otp|codigo(?:\s+de\s+verificacion)?)\s*(?:(?:actual|personal)\s*)?(?:es|:|=|->)\s*\S{3,}/i.test(raw)
-    || /\b(?:bearer\s+\S{12,}|sk-(?:proj-)?[a-z0-9_-]{12,})\b/i.test(raw);
+  return analyzeSecrets(message).blocked;
 }
 
 // Referencias públicas por categoría; no son procedimientos institucionales.
@@ -114,4 +113,18 @@ export const REFERENCES = {
     "https://support.microsoft.com/es-es/support/get-help/windows-troubleshooters"
   ]
 };
-export function referencesFor(category) { return category ? [{ id: category.id, title: REFERENCES[category.id][0], url: REFERENCES[category.id][1] }] : []; }
+// Referencia por producto. Teams: no existe una página oficial verificada sobre "no se pueden enviar mensajes";
+// se usa la más cercana de support.microsoft.com y se marca como complementaria (kind: "complementary").
+export const PRODUCT_REFERENCES = {
+  teams: [
+    "Microsoft Support — Mis mensajes de chat no se cargan en Microsoft Teams (referencia complementaria, no específica de envío)",
+    "https://support.microsoft.com/en-us/teams/troubleshooting/my-chat-messages-aren-t-loading-in-microsoft-teams"
+  ]
+};
+export function referencesFor(category, product = null) {
+  if (product && PRODUCT_REFERENCES[product]) {
+    const [title, url] = PRODUCT_REFERENCES[product];
+    return [{ id: product, title, url, kind: "complementary" }];
+  }
+  return category ? [{ id: category.id, title: REFERENCES[category.id][0], url: REFERENCES[category.id][1] }] : [];
+}

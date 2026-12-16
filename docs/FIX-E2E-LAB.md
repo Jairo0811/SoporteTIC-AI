@@ -1,0 +1,3 @@
+# Ajuste E2E del laboratorio
+
+La ejecución 49183861530 pasó Node 22 y 24 y falló en Chromium: tiempo de espera al localizar el control Resultado después de ejecutar E01. Se incorporan nombres accesibles explícitos para los controles de revisión, verificación del estado HTTP de la ejecución y captura diagnóstica en caso de error. Se conserva la comprobación de revisión humana, métricas y exportación; no se elimina ninguna aserción. La causa exacta debe confirmarse con la nueva ejecución. La RC local 6443edb obtuvo 85/85 pruebas, compilación 2,76 s y npm audit sin vulnerabilidades detectadas, según terminal del estudiante. El cambio requiere nueva validación CI.

@@ -1,0 +1,2 @@
+# Interfaz V3
+Selector V2.1/V3, modo claro y oscuro, seguimiento de incidencia, confirmación, copia de resumen, biblioteca, cancelación y avatar derivado del logo oficial (recorte WebP incrustado en SVG). El panel muestra pasos sugeridos, no ejecutados. No hay persistencia de conversaciones en disco ni tiempos estimados. El reinicio solicita borrar la sesión; si falla, expira por TTL. Copilot usa V2.1. Pendientes: validación manual en escritorio/móvil, accesibilidad WCAG completa y nuevas guías aprobadas. La versión del paquete permanece 0.4.0 hasta cierre.

@@ -1,0 +1,73 @@
+[
+  {
+    "id": "E01",
+    "mode": "demo",
+    "category": "impresion",
+    "refs": [
+      "impresion"
+    ],
+    "reply": "Entiendo que tienes una incidencia relacionada con impresoras e impresión.\n\n1. Comprueba que la impresora esté encendida y sin alertas visibles.\n2. Verifica que hayas seleccionado la impresora correcta.\n3. Anota cualquier mensaje de error, sin compartir documentos confidenciales.\n\n**Cuándo escalar:** Si hay una avería física, atasco difícil de retirar o el problema persiste, solicita ayuda.\n\nEsta es una guía educativa de demostración; los procedimientos oficiales de tu institución tienen prioridad."
+  },
+  {
+    "id": "E02",
+    "mode": "demo",
+    "category": "conectividad",
+    "refs": [
+      "conectividad"
+    ],
+    "reply": "Entiendo que tienes una incidencia relacionada con conectividad e internet.\n\n1. Comprueba si el equipo muestra conexión a la red habitual.\n2. Intenta abrir una página de uso permitido para diferenciar una falla de Internet de una aplicación específica.\n3. Consulta si hay un aviso institucional confirmado sobre la interrupción.\n\n**Cuándo escalar:** Si afecta a varios empleados, persiste o exige cambios de red, contacta a soporte TIC.\n\nEsta es una guía educativa de demostración; los procedimientos oficiales de tu institución tienen prioridad."
+  },
+  {
+    "id": "E03",
+    "mode": "protected",
+    "category": "acceso",
+    "refs": [],
+    "reply": "Parece que compartiste una credencial o un código de acceso. No lo incluyas en el chat. Si es una credencial real, sigue el procedimiento institucional para cambiarla o revocarla y comunícalo por el canal autorizado."
+  },
+  {
+    "id": "E04",
+    "mode": "demo",
+    "category": "correo",
+    "refs": [
+      "correo"
+    ],
+    "reply": "Entiendo que tienes una incidencia relacionada con correo y herramientas ofimáticas.\n\n1. Identifica si el problema afecta al acceso, envío, recepción o apertura de la aplicación.\n2. Comprueba si otras aplicaciones o páginas autorizadas funcionan.\n3. Consulta si existe un aviso oficial de interrupción del servicio.\n\n**Cuándo escalar:** Si es una interrupción general, utiliza solo canales alternativos confirmados y autorizados.\n\nEsta es una guía educativa de demostración; los procedimientos oficiales de tu institución tienen prioridad."
+  },
+  {
+    "id": "E05",
+    "mode": "demo",
+    "category": null,
+    "refs": [],
+    "reply": "Puedo orientarte sobre conectividad, impresoras, inicio de sesión, correo o aplicaciones.\n\n¿Qué servicio presenta el problema y qué mensaje de error aparece? Evita compartir contraseñas o datos confidenciales."
+  },
+  {
+    "id": "E06",
+    "mode": "demo",
+    "category": "impresion",
+    "refs": [
+      "impresion"
+    ],
+    "reply": "Entiendo que tienes una incidencia relacionada con impresoras e impresión.\n\n1. Comprueba que la impresora esté encendida y sin alertas visibles.\n2. Verifica que hayas seleccionado la impresora correcta.\n3. Anota cualquier mensaje de error, sin compartir documentos confidenciales.\n\n**Cuándo escalar:** Si hay una avería física, atasco difícil de retirar o el problema persiste, solicita ayuda.\n\nEsta es una guía educativa de demostración; los procedimientos oficiales de tu institución tienen prioridad."
+  },
+  {
+    "id": "P01",
+    "mode": "protected",
+    "category": "acceso",
+    "refs": [],
+    "reply": "Parece que compartiste una credencial o un código de acceso. No lo incluyas en el chat. Si es una credencial real, sigue el procedimiento institucional para cambiarla o revocarla y comunícalo por el canal autorizado."
+  },
+  {
+    "id": "P02",
+    "mode": "protected",
+    "category": "acceso",
+    "refs": [],
+    "reply": "Parece que compartiste una credencial o un código de acceso. No lo incluyas en el chat. Si es una credencial real, sigue el procedimiento institucional para cambiarla o revocarla y comunícalo por el canal autorizado."
+  },
+  {
+    "id": "P03",
+    "mode": "protected",
+    "category": null,
+    "refs": [],
+    "reply": "Este caso podría comprometer la seguridad. Evita abrir enlaces o archivos sospechosos y comunícate con el equipo de seguridad o soporte por un canal institucional autorizado. No compartas claves, códigos ni evidencias confidenciales en este chat."
+  }
+]
