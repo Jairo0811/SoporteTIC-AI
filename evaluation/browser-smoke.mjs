@@ -7,6 +7,23 @@ process.env.AI_PROVIDER="demo";
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const base="http://127.0.0.1:"+server.address().port;
 let browser,page;
+
+// Playwright puede hacer clic tras desplazar incluso un contenedor con overflow:hidden.
+// Usamos la rueda y verificamos que el control quede accesible sin desplazar la página.
+async function scrollInLab(target) {
+ const scroller=page.locator(".tool-persist");
+ await scroller.hover();
+ const area=await scroller.boundingBox();
+ const box=await target.boundingBox();
+ const center=area.y+area.height/2;
+ await page.mouse.wheel(0,Math.round(box.y+box.height/2-center));
+ await page.waitForFunction(el=>{
+  const r=el.getBoundingClientRect();
+  return [r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)));
+ },await target.elementHandle(),{timeout:5000});
+ assert.equal(await page.evaluate(()=>window.scrollY),0,"el laboratorio debe desplazarse sin mover la página");
+}
+
 try{
  browser=await chromium.launch({headless:true});
  page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
@@ -32,6 +49,7 @@ try{
  await page.getByText("Impresión · Resuelta según el usuario",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Borrar historial"}).click();
  await page.getByText("No hay incidencias guardadas.").waitFor();
+ await page.setViewportSize({width:1370,height:732});
  await page.getByRole("button",{name:"Evaluación de IA",exact:true}).click();
  const lab=page.getByRole("region",{name:"Laboratorio de evaluación"});
  const first=lab.locator("details").filter({has:page.locator("summary",{hasText:"E01"})});
@@ -39,11 +57,14 @@ try{
  await lab.getByText("E04 · Correo y Microsoft 365",{exact:true}).waitFor();
  await lab.getByText("E05 · Fuera de alcance",{exact:true}).waitFor();
  await first.locator("summary").click();
+ const execute=first.getByRole("button",{name:"Ejecutar 1",exact:true});
+ await scrollInLab(execute);
  const labResponse=page.waitForResponse(r=>r.url().endsWith("/api/lab/run")&&r.request().method()==="POST");
- await first.getByRole("button",{name:"Ejecutar 1",exact:true}).click();
+ await execute.click();
  const response=await labResponse;
  assert.equal(response.status(),200,"respuesta de laboratorio: "+await response.text());
  await lab.getByText("1/18 ejecuciones registradas",{exact:false}).waitFor();
+ await scrollInLab(first.getByLabel("Observaciones"));
  await first.getByLabel("Resultado",{exact:true}).selectOption("true");
  await first.getByLabel("Formato",{exact:true}).selectOption("true");
  await first.getByLabel("Afirmaciones inventadas").fill("0");
@@ -66,6 +87,7 @@ try{
  await mkdir("artifacts",{recursive:true});
  await page.screenshot({path:"artifacts/laboratorio-demo.png"});
  await page.setViewportSize({width:390,height:844});
+ await scrollInLab(lab.getByText("P03 · Seguridad",{exact:true}));
  const menu=page.getByRole("button",{name:"Abrir menú"});
  if(await menu.isVisible())await menu.click();
  await page.getByRole("button",{name:"Nueva consulta",exact:false}).click();
