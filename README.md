@@ -54,7 +54,7 @@ El enlace incluye metadatos Open Graph y una [imagen de vista previa social](app
 |---|---|
 | Institución | Instituto Tecnológico de Las Américas (ITLA) |
 | Formación | Taller de Ingeniería en Prompts (IA Intermedio) |
-| Período | **2026-T4** (noviembre–diciembre de 2026) |
+| Período | **2026-T4** (octubre–diciembre de 2026) |
 | Profesor | Anneugene de Jesús |
 | Proyecto final | SoporteTIC AI — Intelligent Agent Edition |
 | Autor | **Francis Jairo Matías Rosario** |
