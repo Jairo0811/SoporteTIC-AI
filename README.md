@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="apps/web/public/soportetic-icon.svg" alt="Logo de SoporteTIC AI" width="112" />
+<a href="https://soportetic-ai.jairo-1829.workers.dev">
+  <img src="apps/web/public/social-preview.jpg" alt="SoporteTIC AI: agente de soporte tecnológico con iconos de conectividad, impresión, correo, acceso y diagnóstico" width="100%" />
+</a>
 
 # SoporteTIC AI
 

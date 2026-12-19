@@ -31,19 +31,21 @@ try{
  const markup = await raw.text();
  const meta = Object.fromEntries([...markup.matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]+)"/g)].map(([,key,value])=>[key,value]));
  assert.equal(meta["og:url"],"https://soportetic-ai.jairo-1829.workers.dev/");
- assert.equal(meta["og:image"],new URL("social-preview.jpg",meta["og:url"]).href);
+ assert.equal(meta["og:image"],new URL("social-preview.jpg?v=2",meta["og:url"]).href);
  assert.equal(meta["twitter:image"],meta["og:image"]);
- const preview = await page.request.get(base+"/social-preview.jpg");
+ const imageUrl = new URL(meta["og:image"]);
+ const imagePath = imageUrl.pathname + imageUrl.search;
+ const preview = await page.request.get(base+imagePath);
  assert.equal(preview.status(),200);
  assert.equal(preview.headers()["content-type"],"image/jpeg");
  assert.ok((await preview.body()).length<300_000);
  await page.goto(base);
- const dimensions = await page.evaluate(async()=>{
+ const dimensions = await page.evaluate(async(imagePath)=>{
   const img = new Image();
-  img.src="/social-preview.jpg";
+  img.src=imagePath;
   await img.decode();
   return [img.naturalWidth,img.naturalHeight];
- });
+ },imagePath);
  assert.deepEqual(dimensions,[Number(meta["og:image:width"]),Number(meta["og:image:height"])]);
  assert.deepEqual(dimensions,[1200,630]);
  await page.getByText("Demo pública · sin IA externa",{exact:true}).waitFor();
