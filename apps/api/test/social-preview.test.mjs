@@ -14,7 +14,7 @@ test("la vista previa social es estática, coherente y enlaza una imagen públic
   assert.equal(meta["og:url"], origin);
   assert.match(meta["og:title"], /SoporteTIC AI/);
   assert.match(meta["og:description"], /demo pública gratuita/);
-  assert.equal(meta["og:image"], new URL("social-preview.jpg", origin).href);
+  assert.equal(meta["og:image"], new URL("social-preview.jpg?v=2", origin).href);
   assert.equal(meta["og:image:secure_url"], meta["og:image"]);
   assert.equal(meta["og:image:type"], "image/jpeg");
   assert.equal(meta["og:image:width"], "1200");
