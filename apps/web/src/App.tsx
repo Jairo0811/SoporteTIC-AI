@@ -1,3 +1,4 @@
+import { apiRequest, publicDemo } from "./api";
 import { analyzeSecrets } from "../../api/src/secrets.mjs";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
@@ -80,7 +81,7 @@ export default function App() {
     pendingRequest.current?.abort();
     pendingRequest.current = null;
     const previous=agentSession.current;agentSession.current=null;
-    if(previous)void fetch("/api/agent/reset",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:previous})}).catch(()=>{});
+    if(previous)void apiRequest("/api/agent/reset",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:previous})}).catch(()=>{});
     setIncident(null);setCopied("");setLibrary(false);setTool(null);savedSession.current=null;
     setEntries([welcome]);
     setDraft("");
@@ -89,7 +90,7 @@ export default function App() {
     setMobileMenu(false);
   }
   useEffect(() => {
-    fetch("/api/providers")
+    apiRequest("/api/providers")
       .then((res) => { if (!res.ok) throw new Error(); return res.json(); })
       .then((data: { defaultProvider: string; providers: Provider[] }) => {
         setProviders(data.providers);
@@ -99,7 +100,7 @@ export default function App() {
       .catch(() => setServerMode("offline"));
   }, []);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [entries, busy]);
-  useEffect(()=>{if(!library)return;const controller=new AbortController();setLibraryError("");fetch("/api/knowledge?q="+encodeURIComponent(search),{signal:controller.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>setGuides(d.articles)).catch(()=>{if(!controller.signal.aborted)setLibraryError("No se pudo consultar la biblioteca.");});return()=>controller.abort();},[library,search]);
+  useEffect(()=>{if(!library)return;const controller=new AbortController();setLibraryError("");apiRequest("/api/knowledge?q="+encodeURIComponent(search),{signal:controller.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>setGuides(d.articles)).catch(()=>{if(!controller.signal.aborted)setLibraryError("No se pudo consultar la biblioteca.");});return()=>controller.abort();},[library,search]);
   async function copyReport(text:string){try{await navigator.clipboard.writeText(text);setCopied("Copiado");}catch{setCopied("No se pudo copiar; selecciona el texto manualmente.");}}
   async function send(message = draft) {
     const text = message.trim();
@@ -120,7 +121,7 @@ export default function App() {
     setError("");
     setBusy(true);
     try {
-      const response = await fetch(effectivePrompt==="3.0.0"?"/api/agent":"/api/chat", {
+      const response = await apiRequest(effectivePrompt==="3.0.0"?"/api/agent":"/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(effectivePrompt==="3.0.0"?{message:text,provider,sessionId:agentSession.current}:{ message: text, history, provider }),
@@ -189,11 +190,11 @@ export default function App() {
         }}>
           {providers.map(p => <option key={p.id} value={p.id} disabled={!p.configured && p.id !== provider}>{p.label}{p.experimental ? " (beta)" : ""}{!p.configured ? " · Sin configurar" : ""}</option>)}
         </select>
-        <p>{provider === "copilot" ? "Solo cuenta de laboratorio autorizada." : "Cambiar el proveedor inicia un chat nuevo."}</p>
+        <p>{publicDemo ? "Demo educativa: tus consultas permanecen en esta pestaña. No compartas datos sensibles." : provider === "copilot" ? "Solo cuenta de laboratorio autorizada." : "Cambiar el proveedor inicia un chat nuevo."}</p>
       </div>
-      <div className="provider-control"><label htmlFor="prompt-version">VERSIÓN DEL AGENTE</label><select id="prompt-version" value={effectivePrompt} disabled={busy||provider==="copilot"} onChange={e=>{newConversation();setPromptVersion(e.target.value);}}><option value="3.0.0">V3 · Diagnóstico guiado</option><option value="2.1.0">V2.1 · Referencia histórica</option></select><p>V3 utiliza una sesión temporal en el servidor. Cambiar versión reinicia la consulta.</p></div>
+      <div className="provider-control"><label htmlFor="prompt-version">VERSIÓN DEL AGENTE</label><select id="prompt-version" value={effectivePrompt} disabled={busy||provider==="copilot"} onChange={e=>{newConversation();setPromptVersion(e.target.value);}}><option value="3.0.0">V3 · Diagnóstico guiado</option><option value="2.1.0">V2.1 · Referencia histórica</option></select><p>{publicDemo?"V3 conserva la sesión únicamente en esta pestaña.":"V3 utiliza una sesión temporal en el servidor."} Cambiar versión reinicia la consulta.</p></div>
       <div className="workspace-actions"><button type="button" onClick={()=>{setTool(null);setLibrary(!library);setMobileMenu(false);}}>{library?"Volver al diagnóstico":"Biblioteca de conocimiento"}</button><button type="button" onClick={()=>setDark(!dark)} aria-pressed={dark}>{dark?"Modo claro":"Modo oscuro"}</button></div>
-      <div className="workspace-actions">{([["lab","Evaluación de IA"],["capture","Analizar captura"],["history","Historial temporal"]] as const).map(([id,label])=><button key={id} type="button" disabled={busy} aria-pressed={tool===id} onClick={()=>{setLibrary(false);setTool(tool===id?null:id);setMobileMenu(false);}}>{label}</button>)}</div>
+      <div className="workspace-actions">{([["lab","Evaluación de IA"],["capture","Analizar captura"],["history","Historial temporal"]] as const).map(([id,label])=><button key={id} type="button" disabled={busy||(publicDemo&&id==="capture")} title={publicDemo&&id==="capture"?"Disponible solo en la instalación local con Gemini":undefined} aria-pressed={tool===id} onClick={()=>{setLibrary(false);setTool(tool===id?null:id);setMobileMenu(false);}}>{label}</button>)}</div>
       <div className="sidebar-label categories-title">CATEGORÍAS DE SOPORTE</div>
       <nav aria-label="Categorías de incidencias" className="sidebar-topics">
         {quickTopics.map((topic) => {
@@ -217,7 +218,7 @@ export default function App() {
           <div><h1>Centro de diagnóstico</h1><p>{activeProvider?.label??"Sin proveedor"} · {activeProvider?.model??"Motor local"} · Prompt {effectivePrompt}</p></div>
         </div>
         <div className={"mode-pill mode-" + serverMode}><span className="status-dot" />
-          {serverMode === "ai" ? (activeProvider?.label || "IA") + " · Verificada" : serverMode === "configured" ? "IA configurada (sin probar)" : serverMode === "demo" ? "Modo demostración" : serverMode === "unconfigured" ? "Sin configurar" : "API sin conexión"}
+          {serverMode === "ai" ? (activeProvider?.label || "IA") + " · Verificada" : serverMode === "configured" ? "IA configurada (sin probar)" : serverMode === "demo" ? (publicDemo?"Demo pública · sin IA externa":"Modo demostración") : serverMode === "unconfigured" ? "Sin configurar" : "API sin conexión"}
         </div>
       </header>
       <div className="tool-persist" hidden={tool!=="lab"}><EvaluationLab providers={providers} active={tool==="lab"}/></div>

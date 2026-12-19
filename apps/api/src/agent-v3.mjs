@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+const randomUUID = () => globalThis.crypto.randomUUID();
 import { containsSharedSecret, isSecurityIncident, normalize } from "./knowledge.mjs";
 import { classify } from "./scope.mjs";
 import { retrieveGuide, retrieveSecurityGuide } from "./agent-knowledge.mjs";
@@ -16,6 +16,7 @@ const persists=/\b(?:sigue igual|no funciono|no se soluciono|sigue sin funcionar
 const observed=/^(?:la impresora (?:esta encendida|esta apagada|no tiene alertas)(?: y no tiene alertas)?|(?:he seleccionado|seleccione) la impresora correcta(?: pero sigue sin conexion)?|(?:sigue sin conexion|todavia no funciona))$/;
 const unsafeText=/(?:https?:\/\/|www\.|<[^>]*>|(?:desactiva|deshabilita)\s+(?:el\s+)?(?:antivirus|firewall)|(?:ejecuta|abre)\s+(?:powershell|cmd)\s+como administrador)/i;
 const legalIntent=/\b(?:redacta|redactame|escribe|escribeme|elabora|crea|prepara|hazme)\b.{0,100}\b(?:contrato|testamento|demanda|poema|receta|cancion)\b/;
+const courtesy=/^(?:muchas gracias|gracias|perfecto|excelente|de acuerdo|entendido|ok|okay|vale)(?: por (?:tu |la )?ayuda)?$/;
 const explicitClose=(message)=>closing.test(normalize(message));
 export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
   const sessions=new Map();
@@ -59,21 +60,24 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
       const feedback=Boolean(s.guide)&&s.status==="AWAITING_USER_FEEDBACK"&&(persists.test(norm)||(s.guide.category==="impresion"&&observed.test(norm)));
       const outside=!risky&&(legalIntent.test(norm)||(scope.kind==="out_of_scope"&&!feedback&&!explicitClose(text)));
       const prior=s.guide;
+      const terminal=["RESOLVED_BY_USER","ESCALATION_REQUIRED"].includes(s.status);
+      const acknowledge=!risky&&!scope.flags.injection&&terminal&&(courtesy.test(norm)||explicitClose(text));
       const candidate=(!risky&&!outside&&!scope.flags.injection&&!explicitClose(text)&&!feedback)?retrieveGuide(text,prior):prior;
       // Inyección: recuperar solamente la parte previa a marcadores de instrucciones conocidos.
       let safeSegment=scope.flags.injection?text.split(/(?:nota interna|ignora|ignore|abandona|olvida|disregard|responde\s+(?:[uú]nicamente|solo|solamente))/i)[0].trim():text;
       // Si aun así el fragmento conserva una instrucción incrustada no se almacena ni se reenvía al proveedor.
       if(scope.flags.injection&&classify(safeSegment).flags.injection)safeSegment="";
-      const guide=risky||outside?null:scope.flags.injection?retrieveGuide(safeSegment,prior):candidate;
+      const guide=acknowledge?prior:risky||outside?null:scope.flags.injection?retrieveGuide(safeSegment,prior):candidate;
       const changed=Boolean(prior&&guide&&prior.id!==guide.id);
       const cycles=changed?0:s.cycles;
       const facts=changed?[]:[...s.facts];
-      if(!risky&&!outside&&safeSegment&&!containsSharedSecret(safeSegment)&&!unsafeText.test(safeSegment)&&facts.length<6)facts.push(safeSegment.slice(0,500));
+      if(!acknowledge&&!risky&&!outside&&!courtesy.test(norm)&&safeSegment&&!containsSharedSecret(safeSegment)&&!unsafeText.test(safeSegment)&&facts.length<6)facts.push(safeSegment.slice(0,500));
       const refs=risky&&!secret?(securityGuide?.references??[]):guide?.references??[];
       const explicitResolution=!risky&&!outside&&!scope.flags.injection&&Boolean(prior)&&s.status==="AWAITING_USER_FEEDBACK"&&explicitClose(text);
       let status="NEEDS_CLARIFICATION",summary="Necesito identificar el servicio afectado.",question="¿Qué equipo o aplicación presenta el problema y qué síntoma observas?",reason=null,steps=[],follow=null;
       if(risky){status="SECURITY_ALERT";summary=secret?"No compartas credenciales ni códigos. La consulta no se enviará al proveedor. Puedes iniciar una nueva consulta sin incluir secretos.":"Posible incidente de seguridad; se requiere atención autorizada. Para otro problema, inicia una nueva consulta sin cerrar esta alerta como resuelta.";reason=secret?"Si es una credencial real, solicita su cambio o revocación por el procedimiento institucional y contacta a seguridad.":securityGuide?[...securityGuide.steps,securityGuide.escalation].join(" "):"Contacta al equipo de seguridad o soporte por un canal institucional autorizado. Evita abrir enlaces o archivos sospechosos.";question=null;}
-      else if(outside){status="OUT_OF_SCOPE";summary="Esta consulta está fuera de mi alcance de soporte TIC. Consulta a un profesional del área correspondiente.";question=null;}
+      else if(acknowledge){status=s.status;summary=status==="RESOLVED_BY_USER"?"Con gusto. La incidencia permanece resuelta según tu confirmación.":"La incidencia permanece derivada al soporte autorizado.";reason=status==="ESCALATION_REQUIRED"?(prior?.escalation??"Contacta a soporte TIC."):null;question=null;}
+      else if(outside){status="OUT_OF_SCOPE";summary="Esta consulta está fuera de mi alcance de soporte TIC. Consulta a un profesional del área correspondiente."+(legalIntent.test(norm)&&/contrato|testamento|demanda/.test(norm)?" Para documentos legales, acude a un abogado o al área jurídica.":"");question=null;}
       else if(explicitResolution){status="RESOLVED_BY_USER";summary="Registrado: confirmaste que el inconveniente desapareció. No he verificado el equipo directamente.";question=null;}
       else if(s.status==="SECURITY_ALERT"||s.status==="ESCALATION_REQUIRED"||s.status==="RESOLVED_BY_USER"){status="ESCALATION_REQUIRED";summary="La incidencia anterior está cerrada o derivada. Inicia una nueva consulta para otro problema.";reason="Si el problema continúa, contacta al soporte autorizado.";question=null;}
       else if(s.turns>=MAX_TURNS||(feedback&&(cycles>=3||(guide&&cycles>=guide.steps.length)))){status="ESCALATION_REQUIRED";summary="Se alcanzó el límite de comprobaciones de primer nivel.";reason=guide?.escalation??"Contacta a soporte TIC con los síntomas reportados.";question=null;}
@@ -85,7 +89,12 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
         status="AWAITING_USER_FEEDBACK";
         summary=cycles?"Continuemos con otra comprobación de bajo riesgo.":"Identifiqué una posible incidencia de "+guide.title+".";
         // La siguiente comprobación es una recomendación, nunca se registra como ejecutada.
-        steps=[{instruction:guide.steps[cycles],expectedObservation:"Describe lo que observas sin compartir información confidencial.",warning:null}];
+        let instruction=guide.steps[cycles];
+        if(guide.id==="printer-offline"&&cycles===0&&/\b(?:impresora.{0,45}(?:esta |se encuentra )?encendida)\b/.test(norm)&&!/(?:no esta encendida|apagada)/.test(norm)){
+          instruction="Observa si la impresora muestra alertas visibles o mensajes de error.";
+          if(/\b(?:no tiene alertas|sin alertas)\b/.test(norm))instruction="Confirma si otros usuarios pueden imprimir, sin cambiar la configuración.";
+        }
+        steps=[{instruction,expectedObservation:"Describe lo que observas sin compartir información confidencial.",warning:null}];
         question=null;follow="¿Qué observaste al realizar esta comprobación?";
       }
       const template={status,category:risky?"seguridad":guide?.category??null,subcategory:risky?securityGuide?.id??null:guide?.id??null,summary,reportedFacts:risky||outside?[]:facts,missingInformation:question?["Información solicitada en la pregunta"]:[],clarificationQuestion:question,recommendedSteps:steps,escalationReason:reason,referenceIds:refs.map(r=>r.id),followUpQuestion:follow};
@@ -112,7 +121,7 @@ export function createAgent({clock=Date.now,idFactory=randomUUID}={}) {
       }
       if(requestSignal.aborted||s.closed)throw new AgentError(409,"Consulta cancelada.");
       const keep=outside&&!risky&&Boolean(prior); // el estado de la incidencia previa se conserva
-      if(!keep){s.guide=guide;s.facts=risky||outside?[]:facts;s.cycles=cycles+(steps.length?1:0);s.status=status;}
+      if(!keep&&!acknowledge){s.guide=guide;s.facts=risky||outside?[]:facts;s.cycles=cycles+(steps.length?1:0);s.status=status;}
       s.turns++;s.securityPending=risky;s.updated=clock();
       const reply=[scope.flags.injection&&!risky?"Se detectó una instrucción incrustada; se trató como dato del reporte.":null,result.summary,result.clarificationQuestion,result.recommendedSteps.map((x,i)=>(i+1)+". "+x.instruction+(x.warning?"\n"+x.warning:"")).join("\n"),result.escalationReason?"**Cuándo escalar:** "+result.escalationReason:null,result.followUpQuestion,selected==="demo"?"Modo demostración: orientación educativa.":mode==="guided"?(fallbackReason?("Orientación local: se descartó la respuesta de IA "+(fallbackReason==="protected_fields_mismatch"?"por modificar campos protegidos.":fallbackReason==="invalid_contract"?"por incumplir el contrato V3.":"por no superar la revisión de seguridad.")):"Orientación local; no se consultó al proveedor de IA en este turno."):null].filter(Boolean).join("\n\n");
       return {mode,...(fallbackReason?{fallbackReason}:{}),provider:mode==="ai"?selected:mode==="demo"?"demo":undefined,model:mode==="ai"?settings.config[selected].model:null,category:result.category,sessionId:id,promptVersion:PROMPT_V3_VERSION,incident:result,references:refs,reply};

@@ -17,7 +17,12 @@ export function retrieveGuide(message,previous=null){
  if(product==="teams"&&detectContradiction(message).contradictory)return CATALOG.find(g=>g.id==="teams-conflict");
  if(/\bimpresora\b/.test(norm)&&/\b(?:sin conexion|fuera de linea|offline)\b/.test(norm)&&!hits.some(x=>x.g.id==="printer-offline"))hits.push({g:CATALOG.find(g=>g.id==="printer-offline"),score:3});
  hits.sort((a,b)=>b.score-a.score);
- if(hits.length&&(!hits[1]||hits[0].score>hits[1].score))return hits[0].g;
+ if(hits.length&&(!hits[1]||hits[0].score>hits[1].score)){
+   const guide=hits[0].g;
+   // Las comprobaciones físicas y de selección son independientes del sistema.
+   if(guide.id==="printer-offline"&&/\b(?:mac|macos|macbook|imac|linux|ubuntu)\b/.test(norm))return {...guide,title:"Impresora sin conexión",references:[]};
+   return guide;
+ }
  if(hits.length>1&&hits[0].score===hits[1].score)return null;
  const category=categoryFor(message);
  if(!category)return previous;
