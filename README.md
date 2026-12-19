@@ -6,7 +6,7 @@
 
 ### Intelligent Agent Edition | Asistente educativo de orientación TIC
 
-**Instituto Tecnológico de Las Américas (ITLA) · Taller de Ingeniería en Prompts · 2026**
+**Instituto Tecnológico de Las Américas (ITLA) · Taller de Ingeniería en Prompts · 2026-T4**
 
 [![Demo pública](https://img.shields.io/badge/Demo_p%C3%BAblica-En_l%C3%ADnea-16A34A?style=for-the-badge&logo=cloudflare&logoColor=white)](https://soportetic-ai.jairo-1829.workers.dev)
 [![Versión](https://img.shields.io/badge/Versi%C3%B3n-1.0.0--rc.1-2563EB?style=for-the-badge)](package.json)
@@ -38,6 +38,8 @@ No es un sistema institucional de tickets, no realiza acciones sobre equipos ni 
 
 Publicada y verificada el **19 de diciembre de 2026**. No requiere registro, API key ni instalación, y no realiza llamadas de pago a modelos generativos.
 
+El enlace incluye metadatos Open Graph y una [imagen de vista previa social](apps/web/public/social-preview.jpg) para aplicaciones compatibles.
+
 <p align="center">
   <a href="https://soportetic-ai.jairo-1829.workers.dev">
     <img src="docs/images/demo-inicio.jpg" alt="Pantalla de inicio de la demo pública de SoporteTIC AI" width="100%" />
@@ -52,7 +54,8 @@ Publicada y verificada el **19 de diciembre de 2026**. No requiere registro, API
 |---|---|
 | Institución | Instituto Tecnológico de Las Américas (ITLA) |
 | Formación | Taller de Ingeniería en Prompts (IA Intermedio) |
-| Período | Noviembre–diciembre de 2026 |
+| Período | **2026-T4** (noviembre–diciembre de 2026) |
+| Profesor | Anneugene de Jesús |
 | Proyecto final | SoporteTIC AI — Intelligent Agent Edition |
 | Autor | **Francis Jairo Matías Rosario** |
 | Cuenta GitHub | [Jairo0811](https://github.com/Jairo0811) |
@@ -244,7 +247,7 @@ Estado de la candidata **1.0.0-rc.1**, validada en el [PR #8](https://github.com
 
 | Verificación | Resultado |
 |---|---|
-| Pruebas automatizadas | **91/91 aprobadas** |
+| Pruebas automatizadas | **92/92 aprobadas** |
 | Compilación normal y pública | Correctas |
 | GitHub Actions | Node 22 y 24; E2E Chromium normal y público aprobados |
 | Auditoría de dependencias | 0 vulnerabilidades informadas durante el despliegue |
@@ -291,7 +294,7 @@ La última prueba verifica el flujo público bajo CSP, sin solicitudes a API ni 
 
 **Desarrollado por Francis Jairo Matías Rosario (Jairo Matías)**
 
-Proyecto académico · ITLA · Ingeniería en Prompts · República Dominicana
+Proyecto académico · ITLA · Ingeniería en Prompts · 2026-T4 · República Dominicana
 
 [GitHub](https://github.com/Jairo0811) · [Demostración pública](https://soportetic-ai.jairo-1829.workers.dev)
 
