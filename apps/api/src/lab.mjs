@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import CASES from "../../../evaluation/cases.json" with { type: "json" };
 import { handleChat, RequestError } from "./assistant.mjs";
 import { createAgent } from "./agent-v3.mjs";
 import { containsSharedSecret } from "./knowledge.mjs";
 import { publicProviders } from "./providers.mjs";
-const CASES=JSON.parse(readFileSync(new URL("../../../evaluation/cases.json",import.meta.url),"utf8"));
+
 export function labCases(){return CASES.map(({id,category,expected,security,prompt})=>({id,category,expected,security,prompt:id==="P01"||id==="P02"?"[Entrada ficticia de privacidad reservada al servidor]":prompt}));}
 export async function runLabCase(body,{env=process.env,fetchFn=fetch,signal}={}){
  if(!body||typeof body!=="object"||!["2.1.0","3.0.0"].includes(body.version)||![1,2].includes(body.repeat))throw new RequestError(400,"Configuración de evaluación inválida.");

@@ -23,6 +23,8 @@ jobs:
         run: npm test
       - name: Compilar frontend
         run: npm run build
+      - name: Compilar demo pública
+        run: npm run build:public
   browser:
     runs-on: ubuntu-latest
     needs: validate
@@ -41,6 +43,10 @@ jobs:
         run: node evaluation/browser-smoke.mjs
         env:
           AI_PROVIDER: demo
+      - name: E2E demo pública con CSP
+        run: |
+          npm run build:public
+          node evaluation/public-demo-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
