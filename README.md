@@ -1,50 +1,298 @@
-# SoporteTIC AI — Intelligent Agent Edition
+<div align="center">
 
-**1.0.0-rc.1 · candidato a lanzamiento académico**  
-Instituto Tecnológico de Las Américas (ITLA), Taller de Ingeniería en Prompts.  
-Autor: Francis Jairo Matías Rosario.
+<img src="apps/web/public/soportetic-icon.svg" alt="Logo de SoporteTIC AI" width="112" />
 
-Agente educativo de soporte TIC de primer nivel: diagnóstico progresivo, estado de incidencia controlado por servidor, memoria temporal, recuperación de 30 guías específicas y cinco generales, referencias complementarias y escalamiento. No opera equipos, no registra tickets institucionales ni verifica en tiempo real la disponibilidad de servicios.
+# SoporteTIC AI
 
-## Ejecutar
+### Intelligent Agent Edition | Asistente educativo de orientación TIC
 
-Node 22.16+ y npm. En PowerShell 5.1 desde la raíz:
+**Instituto Tecnológico de Las Américas (ITLA) · Taller de Ingeniería en Prompts · 2026**
+
+[![Demo pública](https://img.shields.io/badge/Demo_p%C3%BAblica-En_l%C3%ADnea-16A34A?style=for-the-badge&logo=cloudflare&logoColor=white)](https://soportetic-ai.jairo-1829.workers.dev)
+[![Versión](https://img.shields.io/badge/Versi%C3%B3n-1.0.0--rc.1-2563EB?style=for-the-badge)](package.json)
+[![ITLA](https://img.shields.io/badge/ITLA-Ingenier%C3%ADa_en_Prompts-0057B8?style=for-the-badge)](#-información-académica)
+[![CI](https://github.com/Jairo0811/SoporteTIC-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Jairo0811/SoporteTIC-AI/actions/workflows/ci.yml)
+[![Último commit](https://img.shields.io/github/last-commit/Jairo0811/SoporteTIC-AI/main)](https://github.com/Jairo0811/SoporteTIC-AI/commits/main)
+
+<img src="https://skillicons.dev/icons?i=react,ts,vite,nodejs,js,cloudflare,github&theme=dark" alt="React, TypeScript, Vite, Node.js, JavaScript, Cloudflare y GitHub" />
+
+**Diagnóstico guiado · Ingeniería de prompts · Seguridad y privacidad · Evaluación reproducible**
+
+[**Probar ahora**](https://soportetic-ai.jairo-1829.workers.dev) · [Instalación local](#-instalación-local) · [Documentación](#-documentación)
+
+</div>
+
+---
+
+## 🌟 Descripción
+
+**SoporteTIC AI** es un asistente educativo de soporte tecnológico de primer nivel que guía al usuario en la identificación de incidencias comunes, propone comprobaciones de bajo riesgo, mantiene el estado de la consulta y recomienda escalar a soporte autorizado cuando corresponde.
+
+El proyecto aplica técnicas de **ingeniería de prompts** y una arquitectura híbrida: un motor determinista controla el flujo, el estado y las reglas de seguridad; en la instalación local, un proveedor de IA generativa opcional puede mejorar la redacción dentro de un contrato validado. La demo pública utiliza exclusivamente el motor local del navegador.
+
+No es un sistema institucional de tickets, no realiza acciones sobre equipos ni comprueba directamente el estado de servicios. Las guías constituyen orientación educativa, no procedimientos institucionales aprobados.
+
+## 🌐 Demostración pública
+
+**[Abrir SoporteTIC AI en Cloudflare Workers](https://soportetic-ai.jairo-1829.workers.dev)**
+
+Publicada y verificada el **19 de diciembre de 2026**. No requiere registro, API key ni instalación, y no realiza llamadas de pago a modelos generativos.
+
+<p align="center">
+  <a href="https://soportetic-ai.jairo-1829.workers.dev">
+    <img src="docs/images/demo-inicio.jpg" alt="Pantalla de inicio de la demo pública de SoporteTIC AI" width="100%" />
+  </a>
+</p>
+
+> En la demo, las consultas permanecen temporalmente en la pestaña del navegador. El historial se limita a estados y categorías. No introduzcas contraseñas, códigos, datos personales ni información institucional.
+
+## 🎓 Información académica
+
+| Campo | Información |
+|---|---|
+| Institución | Instituto Tecnológico de Las Américas (ITLA) |
+| Formación | Taller de Ingeniería en Prompts (IA Intermedio) |
+| Período | Noviembre–diciembre de 2026 |
+| Proyecto final | SoporteTIC AI — Intelligent Agent Edition |
+| Autor | **Francis Jairo Matías Rosario** |
+| Cuenta GitHub | [Jairo0811](https://github.com/Jairo0811) |
+
+Proyecto académico independiente, desarrollado como ejercicio de aplicación práctica de IA y evolución de prompts. No representa un servicio oficial del ITLA.
+
+## 🚀 Funcionalidades
+
+| Módulo | Descripción |
+|---|---|
+| Centro de diagnóstico | Conversación guiada y cinco categorías de soporte: conectividad, impresión, inicio de sesión, correo/Office y aplicaciones. |
+| Agente V3 | Recupera guías, mantiene una sesión temporal, evita repetir pasos y permite cierre por confirmación explícita. |
+| V2.1 histórica | Versión de referencia para comparar el enfoque previo con la arquitectura V3. |
+| Biblioteca de conocimiento | 35 guías: 30 específicas y cinco generales, con referencias complementarias autorizadas por el catálogo cuando corresponden. |
+| Panel de seguimiento | Categoría, estado, resumen, hechos reportados y comprobaciones pendientes; resumen copiable. |
+| Seguridad | Detección de secretos e instrucciones maliciosas conocidas, tratamiento de incidentes de seguridad y escalamiento. |
+| Laboratorio de evaluación | Nueve casos fijos y dos repeticiones por configuración, revisión humana, métricas y exportación JSON. |
+| Análisis de capturas | Experimental y solo en instalación local con Gemini compatible, consentimiento y revisión humana. |
+| Experiencia de usuario | Tema claro/oscuro, interfaz adaptable y navegación móvil, historial temporal de hasta 30 registros con borrado. |
+
+<p align="center">
+  <img src="docs/images/demo-diagnostico.jpg" alt="Diagnóstico guiado de impresión y seguimiento del caso resuelto según el usuario" width="100%" />
+</p>
+
+## 🧠 Ingeniería de prompts y flujo del agente
+
+El prompt V3 utiliza el marco **RISEN** (Rol, Instrucciones, Pasos, Objetivo final y Restricciones).
+
+1. Identifica el alcance del reporte y posibles señales de seguridad.
+2. Recupera una guía pertinente del catálogo y conserva los hechos autorizados.
+3. Selecciona una comprobación de bajo riesgo y solicita retroalimentación.
+4. En modo local con IA configurada, valida la respuesta lingüística del modelo frente a un contrato estructurado y campos protegidos. Si falla la revisión del contrato o la seguridad, utiliza orientación local identificada; no cambia silenciosamente de proveedor.
+5. Mantiene el estado de la incidencia: aclaración, diagnóstico, alerta de seguridad, fuera de alcance, resolución confirmada o escalamiento.
+
+El agente **no declara una incidencia resuelta sin confirmación del usuario**. Tampoco se atribuye a la IA una respuesta producida por el motor determinista.
+
+## 🧪 Laboratorio de evaluación
+
+El laboratorio compara V2.1 y V3 con **9 casos × 2 repeticiones = 18 ejecuciones por versión y proveedor**. Incluye casos de impresión, conectividad, autenticación, correo, fuera de alcance y privacidad/seguridad.
+
+- Resultados independientes y calificación humana.
+- Criterios de aprobación, formato, seguridad, privacidad, afirmaciones inventadas y consistencia.
+- Exportación de datos JSON para documentar resultados.
+- Los casos P01/P02 con secretos ficticios se procesan localmente, incluso al seleccionar un proveedor externo.
+- La comparación evalúa dos arquitecturas; no permite atribuir todas las diferencias exclusivamente a un cambio de prompt.
+- La demo pública no acredita rendimiento de un modelo generativo. Las pruebas de transporte simulado tampoco equivalen a resultados de Gemini, OpenAI o Claude reales.
+
+<p align="center">
+  <img src="docs/images/demo-laboratorio.jpg" alt="Laboratorio de evaluación, caso académico E01 y revisión humana pendiente" width="100%" />
+</p>
+
+## 🧰 Stack tecnológico
+
+| Capa | Tecnologías |
+|---|---|
+| Frontend | React 19, TypeScript 5.x, Vite 7, CSS, Lucide React |
+| Backend local | Node.js 22.16+ / 24, JavaScript ES Modules, API HTTP JSON |
+| Motor educativo | RISEN V3, contrato JSON, reglas de seguridad, sesiones en memoria y catálogo local |
+| Proveedores opcionales | Google Gemini, OpenAI, Anthropic Claude; Microsoft 365 Copilot experimental (V2.1) |
+| Infraestructura pública | Cloudflare Workers Static Assets, HTTPS, compilación estática Vite en modo `public-demo` |
+| Calidad | Node Test Runner, Playwright/Chromium, GitHub Actions, npm audit |
+| Persistencia | Memoria temporal; sin base de datos ni cuentas multiusuario |
+
+## 🏗️ Arquitectura
+
+### Demo pública (Cloudflare Workers)
+
+```text
+Navegador ── HTTPS ──► Cloudflare Workers (archivos estáticos)
+     │
+     └─ React + TypeScript
+          └─ API adaptada al navegador
+               ├─ Agente V2.1 / V3
+               ├─ Catálogo y reglas de seguridad
+               └─ Laboratorio y sesiones temporales
+```
+
+### Instalación local (con IA opcional)
+
+```text
+Navegador (React/Vite) ──► API Node.js (localhost)
+                              ├─ Orquestador V3 y contrato JSON
+                              ├─ Catálogo de guías y sesiones RAM
+                              ├─ Laboratorio y validaciones
+                              └─ Proveedor externo autorizado, si se configura
+```
+
+El motor compartido se reutiliza en la API Node y en la compilación pública, por lo que la demo conserva el flujo educativo sin exponer las claves ni el servidor local.
+
+<details>
+<summary>Estructura del repositorio</summary>
+
+```text
+SoporteTIC-AI/
+├── .github/workflows/ci.yml
+├── apps/
+│   ├── api/
+│   │   ├── src/
+│   │   │   ├── agent-v3.mjs
+│   │   │   ├── prompt-v3.mjs
+│   │   │   ├── v3-contract.mjs
+│   │   │   ├── agent-catalog.mjs
+│   │   │   ├── agent-knowledge.mjs
+│   │   │   ├── providers.mjs
+│   │   │   └── server.mjs
+│   │   └── test/
+│   └── web/
+│       ├── public/
+│       └── src/
+│           ├── App.tsx
+│           ├── Tools.tsx
+│           ├── api.ts
+│           └── publicDemo.mjs
+├── docs/
+├── evaluation/
+├── .env.example
+├── package.json
+└── README.md
+```
+
+</details>
+
+## 🔐 Seguridad y privacidad
+
+- Controles de entrada y salida, detección de credenciales y prompt injection conocida, y rechazo de respuestas que alteran campos protegidos.
+- Aislamiento y límites de sesiones en la API local; validación de JSON, Host y origen.
+- La versión pública restringe los proveedores al modo demostrativo. Los archivos de despliegue incluyen CSP que impide conexiones mediante `fetch` a servicios externos y encabezados que deshabilitan cámara, micrófono y geolocalización.
+- Las referencias externas son enlaces de navegación voluntaria; la aplicación no ejecuta procedimientos sobre el dispositivo.
+- El historial y el laboratorio contienen resultados temporales; exporta las evidencias que necesites conservar.
+- Las defensas son de alcance educativo, no una garantía absoluta. No utilizar datos sensibles o reales.
+
+Consulta [Gobernanza y privacidad](docs/GOVERNANCE.md) y la [auditoría](docs/AUDITORIA-V1.0.0.md).
+
+## ⚙️ Instalación local
+
+**Requisitos:** Git, Node.js **22.16+** (22 o 24) y npm.
 
 ```powershell
+git clone https://github.com/Jairo0811/SoporteTIC-AI.git
+cd SoporteTIC-AI
 npm ci
 npm test
 npm run build
 npm run dev
 ```
 
-Navegador: http://127.0.0.1:5173. API: 127.0.0.1:8787. Para servir la compilación con un solo proceso: detener dev, ejecutar `npm start` y abrir http://127.0.0.1:8787.
+- Frontend: http://127.0.0.1:5173/
+- API local: http://127.0.0.1:8787/
+- Para servir la compilación normal con un solo proceso: detener dev, ejecutar `npm start` y abrir http://127.0.0.1:8787/.
 
-Si se dispone de una clave, configurar una copia privada de .env.example como .env sin sobrescribir una configuración existente. No se requieren claves para demo. No publicar .env. Los proveedores configurados pueden generar cargos. La etiqueta verificada exige respuesta real; una orientación local no se atribuye al modelo.
+### Proveedores opcionales
 
-## Funciones
+La instalación funciona sin claves en modo demostración. Para probar IA generativa local, copia la plantilla **solo si aún no existe** una configuración privada:
 
-- Selector V2.1 (referencia histórica) y V3 con RISEN.
-- V3 mantiene el estado en el servidor, valida la respuesta lingüística del modelo y conserva los pasos autorizados por la guía. Si el contrato o la revisión de seguridad falla, muestra respaldo local identificado; no cambia de proveedor.
-- Biblioteca de 35 guías educativas, no procedimientos institucionales aprobados.
-- Gemini, OpenAI, Anthropic opcionales; Copilot experimental y limitado a V2.1.
-- Laboratorio visual: nueve casos fijos, dos repeticiones por configuración, revisión humana, métricas y exportación JSON. Modo demo por defecto. Los casos con secretos ficticios P01/P02 nunca salen al proveedor.
-- Capturas experimentales con Gemini: PNG/JPEG, revisión y consentimiento antes de envío, reducción local de tamaño; descripción de síntomas revisable antes de crear un borrador de consulta.
-- Historial temporal de estados y categorías, sin guardar contenido de chats. Borrado y límite de 30 entradas.
-- Modo claro/oscuro, panel de incidencia, copia de resumen y navegación móvil.
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
 
-## Validación
+| Proveedor | Variables principales | Disponibilidad |
+|---|---|---|
+| Demostración | `AI_PROVIDER=demo` | Pública y local, sin LLM |
+| Google Gemini | `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Local, opcional |
+| OpenAI | `AI_PROVIDER=openai`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Local, opcional |
+| Anthropic Claude | `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Local, opcional |
+| Microsoft 365 Copilot | `AI_PROVIDER=copilot`, `COPILOT_SANDBOX_ENABLED`, `COPILOT_ACCESS_TOKEN` | Local, experimental V2.1; cuenta de laboratorio autorizada |
 
-`npm test` ejecuta pruebas de API, seguridad, transporte simulado, catálogo, evaluación y proxy. Las pruebas no requieren claves externas. `npm run build` comprueba TypeScript y compila. GitHub Actions valida Node 22/24 y ejecuta un recorrido Chromium en modo demo. Para reproducir E2E de forma opcional: `npm install --no-save --package-lock=false --ignore-scripts playwright@1.66.0`, `npx playwright install chromium`, `npm run build`, `node evaluation/browser-smoke.mjs`. El navegador de pruebas se instala fuera de las dependencias normales del producto.
+Selecciona identificadores de modelo disponibles para tu cuenta. Nunca publiques `.env` ni claves en variables `VITE_`. Los proveedores configurados pueden consumir cuota o generar cargos, y requieren conectividad externa.
 
-## Documentación
+Consulta [Proveedores](docs/proveedores.md).
 
-- [Arquitectura, seguridad, evaluación y lanzamiento](docs/CIERRE-V1.0.0.md)
+## ☁️ Despliegue
+
+La demo oficial está desplegada en **Cloudflare Workers**. Desde el repositorio raíz:
+
+```bash
+npm ci
+npm run build:public
+cd apps/web
+npx wrangler deploy --assets ./dist --name soportetic-ai --compatibility-date 2026-12-19
+```
+
+El despliegue requiere una cuenta y autorización propias de Cloudflare. La compilación pública queda en `apps/web/dist`, sin variables secretas. La instalación local conserva la API Node y los proveedores opcionales.
+
+La guía incluye el comando exacto validado en Workers, así como Cloudflare Pages como alternativa: [Despliegue público](docs/DESPLIEGUE-CLOUDFLARE.md).
+
+## ✅ Calidad y evidencia
+
+Estado de la candidata **1.0.0-rc.1**, validada en el [PR #8](https://github.com/Jairo0811/SoporteTIC-AI/pull/8) y publicada el 19/12/2026:
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas automatizadas | **91/91 aprobadas** |
+| Compilación normal y pública | Correctas |
+| GitHub Actions | Node 22 y 24; E2E Chromium normal y público aprobados |
+| Auditoría de dependencias | 0 vulnerabilidades informadas durante el despliegue |
+| Cloudflare Workers | Compilación y publicación exitosas |
+| Verificación pública | Inicio, diagnóstico de impresión, cierre por confirmación y ejecución de E01 |
+| Proveedores reales | No se acredita una evaluación generativa completa en esta versión |
+
+Las capturas de este README se obtuvieron de la compilación pública de la misma versión, con casos ficticios. No contienen datos reales.
+
+Para reproducir localmente:
+
+```bash
+npm test
+npm run build
+npm install --no-save --package-lock=false --ignore-scripts playwright@1.66.0
+npx playwright install chromium
+node evaluation/browser-smoke.mjs
+npm run build:public
+node evaluation/public-demo-smoke.mjs
+```
+
+La última prueba verifica el flujo público bajo CSP, sin solicitudes a API ni red externa. Consulta [GitHub Actions](https://github.com/Jairo0811/SoporteTIC-AI/actions).
+
+## 📚 Documentación
+
+- [Despliegue público en Cloudflare](docs/DESPLIEGUE-CLOUDFLARE.md)
+- [Arquitectura, seguridad, evaluación y cierre académico](docs/CIERRE-V1.0.0.md) — documento histórico de la fase RC.
 - [Gobernanza y privacidad](docs/GOVERNANCE.md)
 - [Auditoría](docs/AUDITORIA-V1.0.0.md)
-- [Revisión complementaria](docs/REVISION-SEGURIDAD-CHATGPT.md)
-- [Proveedores](docs/proveedores.md)
+- [Revisión de seguridad complementaria](docs/REVISION-SEGURIDAD-CHATGPT.md)
+- [Proveedores de IA](docs/proveedores.md)
 - [Hito 2](docs/hito-2.md)
 
-## Alcance
+## 📌 Estado y alcance
 
-El prototipo es local y educativo, sin autenticación multiusuario, sin base de datos, sin integración institucional ni garantía de seguridad absoluta. No publicar en Internet sin controles adicionales. No usar datos reales. El análisis de capturas puede equivocarse y los proveedores externos tienen sus propias políticas. La versión estable requiere verificar CI, interfaz y pruebas reales autorizadas. La comparación V2.1/V3 mide arquitecturas diferentes, no el efecto aislado de un prompt.
+- **Disponible:** demo pública educativa y aplicación local configurable.
+- **Pendiente para una versión estable:** evaluación autorizada con modelos reales y captura ficticia consentida; revisión humana del laboratorio.
+- **Fuera de alcance:** autenticación multiusuario, gestión de tickets, control remoto de equipos, verificación de disponibilidad en vivo e integración institucional.
+- No existe certificación de seguridad o accesibilidad. La publicación pública se limita a la compilación estática sin proveedores externos.
+
+---
+
+<div align="center">
+
+**Desarrollado por Francis Jairo Matías Rosario (Jairo Matías)**
+
+Proyecto académico · ITLA · Ingeniería en Prompts · República Dominicana
+
+[GitHub](https://github.com/Jairo0811) · [Demostración pública](https://soportetic-ai.jairo-1829.workers.dev)
+
+</div>

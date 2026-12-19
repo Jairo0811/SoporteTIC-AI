@@ -1,4 +1,4 @@
-# Demo pública en Cloudflare Pages
+# Demo pública en Cloudflare Workers y Pages
 
 La versión pública es una aplicación estática educativa: el motor determinista V3 y el laboratorio V2/V3 funcionan en el navegador. No ejecuta un LLM, no requiere una API key ni un servidor Node en producción y no genera llamadas de pago a proveedores. El análisis de capturas se reserva a la instalación local. Las consultas se mantienen temporalmente en la pestaña; evita introducir información personal o credenciales. La detección de secretos tiene limitaciones y no sustituye la revisión humana.
 
@@ -15,7 +15,29 @@ npm run build:public
 
 El resultado público está en `apps/web/dist`. No publiques la salida de `npm run build` sin el modo público, ni el repositorio completo, ni archivos .env.
 
-## Cloudflare Pages, integración con GitHub
+## Despliegue oficial: Cloudflare Workers
+
+El 19 de diciembre de 2026 se publicó y verificó la aplicación en **https://soportetic-ai.jairo-1829.workers.dev** (código de la versión candidata integrada en el PR #8). La compilación pública mostró cero vulnerabilidades en la instalación de dependencias y el diagnóstico, el cierre de incidencias y el laboratorio E01 se comprobaron en la URL pública.
+
+Configuración validada en Workers & Pages > Create application > importar repositorio Git como Worker:
+
+| Campo | Valor |
+|---|---|
+| Repositorio | Jairo0811/SoporteTIC-AI |
+| Rama de producción | main |
+| Nombre del Worker | soportetic-ai |
+| Directorio raíz | Raíz del repositorio |
+| Comando de compilación | `npm run build:public` |
+| Comando de despliegue | `cd apps/web && npx wrangler deploy --assets ./dist --name soportetic-ai --compatibility-date 2026-12-19` |
+| Variables / secretos | Ninguno |
+| Cloudflare Access | Desactivado para acceso público |
+| Compilaciones de vista previa | No necesarias |
+
+El comando explícito apunta al directorio de aplicación dentro del workspace; ejecutar `npx wrangler deploy` en la raíz provocó un error de autodetección. La segunda configuración publicó los archivos correctamente. La URL `workers.dev` y las URL de vista previa pueden quedar habilitadas por defecto si no existe configuración Wrangler explícita; los avisos no bloquearon el despliegue.
+
+No despliegues la API Node local como Worker ni añadas las claves de Gemini a la configuración pública.
+
+## Alternativa: Cloudflare Pages, integración con GitHub
 
 1. En el panel Cloudflare, abre Workers & Pages y crea un proyecto Pages conectado a GitHub.
 2. Selecciona este repositorio y la rama de producción `main`.
@@ -36,4 +58,10 @@ Alternativamente, para un proyecto Pages de carga directa, sube solo el contenid
 
 Gemini y otros proveedores conservan su configuración local mediante variables de entorno y el comando `npm run dev`. No copies claves a variables VITE_ ni a la compilación pública. Una ejecución local con proveedor real requiere conectividad y credenciales válidas.
 
-Referencias: https://developers.cloudflare.com/pages/configuration/build-configuration/ y https://developers.cloudflare.com/pages/configuration/headers/.
+Referencias oficiales:
+
+- https://developers.cloudflare.com/workers/static-assets/get-started/
+- https://developers.cloudflare.com/workers/ci-cd/builds/configuration/
+- https://developers.cloudflare.com/workers/wrangler/commands/workers/
+- https://developers.cloudflare.com/pages/configuration/build-configuration/
+- https://developers.cloudflare.com/pages/configuration/headers/
